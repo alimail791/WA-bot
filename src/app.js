@@ -77,7 +77,11 @@ export function createApp() {
     for (const st of extras.statuses) leads.onStatus(st).catch((e) => console.error('[leads] status', e.message));
     for (const e of extras.echoes) leads.onAppEcho(e.to).catch((err) => console.error('[leads] echo', err.message));
     for (const q of extras.quality) leads.onQualityUpdate(q).catch((e) => console.error('[leads] quality', e.message));
+    // Our own other bots (EDeal 9003264537, EMart 6383087827) must never get auto-replies,
+    // or two bots answer each other in a loop. Messages typed by hand in the app still go out.
+    const botNumbers = String(process.env.IGNORE_PHONES || '9003264537,6383087827').split(',').map((p) => p.replace(/\D/g, '')).filter(Boolean).map((p) => (p.length === 10 ? '91' + p : p));
     for (const ev of parseWebhook(req.body)) {
+      if (botNumbers.includes(String(ev.from || '').replace(/\D/g, ''))) continue;
       if (ev.id && seen.has(ev.id)) continue;
       if (ev.id) seen.set(ev.id, Date.now());
       if (seen.size > 5000) for (const [k, t] of seen) if (Date.now() - t > 3600e3) seen.delete(k);
