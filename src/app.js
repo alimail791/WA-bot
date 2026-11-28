@@ -18,7 +18,7 @@ import { markPaid, razorpayWebhook, verifyCheckout, syncOrder } from './payments
 import { testPage, resultPage, messagePage, devPayPage, payPage } from './pages.js';
 import { hmac, safeEqual, maskPhone, waLink, sign, verify } from './util.js';
 import { seed } from './seed.js';
-import { mountAdminAuth, needAdmin } from './adminAuth.js';
+import { mountAdminAuth, needAdmin, adminHome } from './adminAuth.js';
 
 function productForNumber(phoneNumberId) {
   const hit = Object.entries(config.wa.numbers).find(([, id]) => id && id === phoneNumberId);
@@ -83,6 +83,9 @@ export function createApp() {
     // Our own other bots (EDeal 9003264537, EMart 6383087827) must never get auto-replies,
     // or two bots answer each other in a loop. Messages typed by hand in the app still go out.
     const botNumbers = String(process.env.IGNORE_PHONES || '9003264537,6383087827').split(',').map((p) => p.replace(/\D/g, '')).filter(Boolean).map((p) => (p.length === 10 ? '91' + p : p));
+    // Owner switch on /admin: when replies are off the bot reads nothing and answers nobody
+    const replies = await db.kv.findOne({ key: 'botReplies' }).catch(() => null);
+    if ((replies ? replies.value : process.env.BOT_REPLIES) === 'off') return;
     for (const ev of parseWebhook(req.body)) {
       if (botNumbers.includes(String(ev.from || '').replace(/\D/g, ''))) continue;
       if (ev.id && seen.has(ev.id)) continue;
@@ -304,6 +307,16 @@ ${ranges.map(([, label], i) => `<section><h2><span>${label}</span><span>${inr(to
 
   // ---- Leads console: /admin/leads?key=ADMIN_KEY ------------------------
   const keyed = needAdmin;
+  app.post('/admin/replies', keyed, async (req, res) => {
+    const on = req.body?.on === '1';
+    await db.kv.updateOne({ key: 'botReplies' }, { $set: { value: on ? 'on' : 'off' } }, { upsert: true });
+    res.redirect('/admin?msg=' + encodeURIComponent(on ? 'Bot replies are ON again.' : 'Bot replies are OFF. Nobody gets automatic replies; you answer from the WhatsApp Business app.'));
+  });
+  app.get('/admin', keyed, async (req, res) => {
+    const r = await db.kv.findOne({ key: 'botReplies' }).catch(() => null);
+    const off = (r ? r.value : process.env.BOT_REPLIES) === 'off';
+    res.send(adminHome(String(req.query.msg || '').slice(0, 300), off));
+  });
   // Silence the bot for one number (staff, family, personal chats): /admin home form
   app.post('/admin/quiet', keyed, async (req, res) => {
     const phone = leads.cleanPhone(req.body?.phone);

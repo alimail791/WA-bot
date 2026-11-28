@@ -94,7 +94,10 @@ ${err ? `<div class="err">${esc(err)}</div>` : ''}
 <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
 <button>Log in</button></form></div>`, false);
 
-const homePage = (msg) => shell('Bot admin · Raise Academy', `<h1>Bot admin</h1><div class="muted">YNeet · TestMandi · ClassCoach on WhatsApp</div>${msg ? `<div class="box" style="background:#e8f5ee">${esc(msg)}</div>` : ''}
+export const adminHome = (msg, off) => shell('Bot admin · Raise Academy', `<h1>Bot admin</h1><div class="muted">YNeet · TestMandi · ClassCoach on WhatsApp</div>${msg ? `<div class="box" style="background:#e8f5ee">${esc(msg)}</div>` : ''}
+<div class="box" style="background:${off ? '#fdecea' : '#e8f5ee'}"><b>${off ? '⏸️ Bot replies are OFF' : '✅ Bot replies are ON'}</b>
+<div class="muted">${off ? 'Nobody gets automatic replies. You answer chats yourself in the WhatsApp Business app.' : 'The bot answers people who message 9443424064.'}</div>
+<form method="post" action="/admin/replies"><input type="hidden" name="on" value="${off ? 1 : 0}"><button style="${off ? '' : 'background:#b3261e'}">${off ? 'Turn bot replies ON' : 'Turn bot replies OFF'}</button></form></div>
 <div class="grid">
 <a class="card" href="/admin/dashboard"><b>📊 Numbers</b><span>New users, tests, payments and revenue by product</span></a>
 <a class="card" href="/admin/leads"><b>🎯 Leads</b><span>Lead campaign, funnel, hot leads, import contacts</span></a>
@@ -134,5 +137,4 @@ export function mountAdminAuth(app) {
     res.redirect(next);
   });
   app.get('/admin/logout', (req, res) => { res.clearCookie(COOKIE, { path: '/' }); res.redirect('/admin/login'); });
-  app.get('/admin', needAdmin, (req, res) => res.send(homePage(String(req.query.msg || '').slice(0, 300))));
 }
