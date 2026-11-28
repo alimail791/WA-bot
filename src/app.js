@@ -18,6 +18,7 @@ import { markPaid, razorpayWebhook, verifyCheckout, syncOrder } from './payments
 import { testPage, resultPage, messagePage, devPayPage, payPage } from './pages.js';
 import { hmac, safeEqual, maskPhone, waLink, sign, verify } from './util.js';
 import { seed } from './seed.js';
+import { mountAdminAuth, needAdmin } from './adminAuth.js';
 
 function productForNumber(phoneNumberId) {
   const hit = Object.entries(config.wa.numbers).find(([, id]) => id && id === phoneNumberId);
@@ -29,9 +30,11 @@ const backToChat = (product) => waLink(config.wa.displayNumbers[product], 'Hi');
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', 1); // behind Railway's proxy: real client IP and https for cookies
   // Keep the raw body for signature checks
   app.use(express.json({ limit: '8mb', verify: (req, _res, buf) => { req.rawBody = buf.toString('utf8'); } }));
   app.use(express.urlencoded({ extended: false, limit: '2mb' }));
+  mountAdminAuth(app); // /admin/login, /admin home, top bar on admin pages
 
   // Public legal pages for the Meta app settings (Privacy Policy URL, User data deletion URL)
   const legal = (title, body) => shell(title, `<h1>${title}</h1><p class="muted">${config.wa.businessName} (YNeet, TestMandi, ClassCoach) · Last updated 10 October 2026</p>${body}`);
@@ -224,7 +227,7 @@ export function createApp() {
   }
 
   // ---- Admin ----------------------------------------------------------
-  const admin = (req, res, next) => (req.get('x-api-key') === config.adminKey ? next() : res.sendStatus(401));
+  const admin = needAdmin; // logged-in session, ?key= or x-api-key
 
   app.post('/admin/questions/import', admin, express.text({ type: '*/*', limit: '20mb' }), async (req, res) => {
     const product = req.query.product;
@@ -279,8 +282,7 @@ export function createApp() {
   app.get('/admin/stats', admin, async (req, res) => res.json(await stats(Number(req.query.days) || 7)));
 
   // Owner dashboard in the browser: /admin/dashboard?key=ADMIN_KEY
-  app.get('/admin/dashboard', async (req, res) => {
-    if (!safeEqual(String(req.query.key || ''), config.adminKey)) return res.status(401).send('Add ?key=YOUR_ADMIN_KEY to the address. The key is the ADMIN_KEY variable in Railway.');
+  app.get('/admin/dashboard', needAdmin, async (req, res) => {
     const ranges = [[1, 'Today (24h)'], [7, 'Last 7 days'], [30, 'Last 30 days']];
     const data = await Promise.all(ranges.map(([d]) => stats(d)));
     const names = { yneet: 'YNeet', testmandi: 'TestMandi', classcoach: 'ClassCoach' };
@@ -301,7 +303,7 @@ ${ranges.map(([, label], i) => `<section><h2><span>${label}</span><span>${inr(to
   });
 
   // ---- Leads console: /admin/leads?key=ADMIN_KEY ------------------------
-  const keyed = (req, res, next) => (safeEqual(String(req.query.key || req.get('x-api-key') || ''), config.adminKey) ? next() : res.status(401).send('Add ?key=YOUR_ADMIN_KEY to the address. The key is the ADMIN_KEY variable in Railway.'));
+  const keyed = needAdmin;
   app.get('/admin/whatsapp', keyed, async (req, res) => res.send(waCheck.page(await waCheck.check({ fix: req.query.fix === '1' }), String(req.query.key || ''))));
   app.get('/admin/payments', keyed, async (_req, res) => res.send(payCheck.page(await payCheck.check())));
   app.get('/admin/leads', keyed, (_req, res) => res.send(leadsPage()));
