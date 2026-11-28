@@ -222,7 +222,9 @@ export async function setHuman(phone, hours) {
 // Called for each message someone sent from the WhatsApp Business app on the phone
 export async function onAppEcho(to) {
   if (ownerPhones().includes(to)) return;
-  await setHuman(to, Number(env.HUMAN_PAUSE_HOURS || 12));
+  const hours = Number(env.HUMAN_PAUSE_HOURS || 12);
+  await setHuman(to, hours);
+  console.log(`[echo] you messaged ${maskPhone(to)} from the app: bot quiet for ${hours}h`);
   const lead = await db.leads.findOne({ phone: to });
   if (lead) await db.leads.updateOne({ phone: to }, { $set: { lastHumanAt: new Date() } });
 }
