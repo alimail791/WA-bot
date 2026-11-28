@@ -304,6 +304,14 @@ ${ranges.map(([, label], i) => `<section><h2><span>${label}</span><span>${inr(to
 
   // ---- Leads console: /admin/leads?key=ADMIN_KEY ------------------------
   const keyed = needAdmin;
+  // Silence the bot for one number (staff, family, personal chats): /admin home form
+  app.post('/admin/quiet', keyed, async (req, res) => {
+    const phone = leads.cleanPhone(req.body?.phone);
+    const hours = Math.min(Math.max(Number(req.body?.hours) || 0, 0), 24 * 3650);
+    if (!phone) return res.redirect('/admin?msg=' + encodeURIComponent('Enter a valid 10-digit mobile number.'));
+    await leads.setHuman(phone, hours);
+    res.redirect('/admin?msg=' + encodeURIComponent(hours ? `Bot will stay quiet for +${phone} ${hours >= 24 * 3650 ? 'always' : `for ${hours} hours`}. Send MENU from that phone to turn it back on.` : `Bot is answering +${phone} again.`));
+  });
   app.get('/admin/whatsapp', keyed, async (req, res) => res.send(waCheck.page(await waCheck.check({ fix: req.query.fix === '1' }), String(req.query.key || ''))));
   app.get('/admin/payments', keyed, async (_req, res) => res.send(payCheck.page(await payCheck.check())));
   app.get('/admin/leads', keyed, (_req, res) => res.send(leadsPage()));

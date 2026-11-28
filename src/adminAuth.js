@@ -94,14 +94,20 @@ ${err ? `<div class="err">${esc(err)}</div>` : ''}
 <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
 <button>Log in</button></form></div>`, false);
 
-const homePage = () => shell('Bot admin · Raise Academy', `<h1>Bot admin</h1><div class="muted">YNeet · TestMandi · ClassCoach on WhatsApp</div>
+const homePage = (msg) => shell('Bot admin · Raise Academy', `<h1>Bot admin</h1><div class="muted">YNeet · TestMandi · ClassCoach on WhatsApp</div>${msg ? `<div class="box" style="background:#e8f5ee">${esc(msg)}</div>` : ''}
 <div class="grid">
 <a class="card" href="/admin/dashboard"><b>📊 Numbers</b><span>New users, tests, payments and revenue by product</span></a>
 <a class="card" href="/admin/leads"><b>🎯 Leads</b><span>Lead campaign, funnel, hot leads, import contacts</span></a>
 <a class="card" href="/admin/whatsapp"><b>💬 WhatsApp</b><span>Number health, webhook, reconnect the bot</span></a>
 <a class="card" href="/admin/payments"><b>💳 Payments</b><span>Razorpay keys and recent orders</span></a>
 <a class="card" href="/admin/vasulbook"><b>📒 VasulBook</b><span>VasulBook WhatsApp messages and templates</span></a>
-</div>`);
+</div>
+<div class="box"><b>🤫 Stop the bot for a number</b><div class="muted">For staff, family or anyone you chat with personally on this WhatsApp number.</div>
+<form method="post" action="/admin/quiet" style="display:flex;flex-wrap:wrap;gap:10px;align-items:end">
+<label style="flex:1;min-width:180px">Mobile number<input name="phone" placeholder="98xxxxxxxx" required></label>
+<label style="min-width:160px">For<select name="hours" style="width:100%;padding:10px;border:1px solid #dfe1ea;border-radius:8px;font:inherit">
+<option value="87600">Always</option><option value="24">24 hours</option><option value="168">7 days</option><option value="0">Turn bot back on</option></select></label>
+<button>Save</button></form></div>`);
 
 export function mountAdminAuth(app) {
   // Add the top bar to every admin HTML page
@@ -128,5 +134,5 @@ export function mountAdminAuth(app) {
     res.redirect(next);
   });
   app.get('/admin/logout', (req, res) => { res.clearCookie(COOKIE, { path: '/' }); res.redirect('/admin/login'); });
-  app.get('/admin', needAdmin, (_req, res) => res.send(homePage()));
+  app.get('/admin', needAdmin, (req, res) => res.send(homePage(String(req.query.msg || '').slice(0, 300))));
 }
