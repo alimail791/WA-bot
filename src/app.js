@@ -4,7 +4,9 @@ import { config } from './config.js';
 import { db } from './store.js';
 import { products, productKeys } from './products.js';
 import { handleInbound, dispatchAttempt, getUser } from './engine.js';
-import { parseWebhook, parseExtras } from './providers/meta.js';
+import { parseWebhook, parseExtras, downloadMedia } from './providers/meta.js';
+import { send } from './providers/index.js';
+import * as iqac from './iqacBridge.js';
 import * as leads from './leads.js';
 import * as vbLife from './vasulbookLifecycle.js';
 import { leadsPage } from './leadsPage.js';
@@ -91,6 +93,11 @@ export function createApp() {
       if (ev.id && seen.has(ev.id)) continue;
       if (ev.id) seen.set(ev.id, Date.now());
       if (seen.size > 5000) for (const [k, t] of seen) if (Date.now() - t > 3600e3) seen.delete(k);
+      try {
+        // IQAC One: accreditation evidence from registered college faculty goes there, not to the sales flows
+        const iqacReply = (text) => send(productForNumber(ev.phoneNumberId) || 'classcoach', ev.from, { type: 'text', text });
+        if (await iqac.intercept(ev, { downloadMedia, reply: iqacReply })) continue;
+      } catch (e) { console.error('[iqac] intercept', e.message); }
       try {
         if (await leads.intercept(ev, { setPick })) continue;
       } catch (e) { console.error('[leads] intercept', e); }

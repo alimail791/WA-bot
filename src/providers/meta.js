@@ -64,6 +64,16 @@ export async function send(product, phone, m) {
   return { ok: true, ...(await res.json()) };
 }
 
+// Download a photo or file someone sent us (Cloud API: look up the media URL, then fetch it with the token)
+export async function downloadMedia(mediaId) {
+  const auth = { Authorization: `Bearer ${config.wa.token}` };
+  const meta = await (await fetch(`${config.wa.apiBase}/${mediaId}`, { headers: auth, signal: AbortSignal.timeout(15000) })).json();
+  if (!meta?.url) throw new Error('media url missing for ' + mediaId);
+  const res = await fetch(meta.url, { headers: auth, signal: AbortSignal.timeout(60000) });
+  if (!res.ok) throw new Error(`media download ${res.status}`);
+  return { buffer: Buffer.from(await res.arrayBuffer()), mime: meta.mime_type || res.headers.get('content-type') || '' };
+}
+
 // Delivery receipts, app echoes (messages typed in the WhatsApp Business app) and quality updates
 export function parseExtras(body) {
   const out = { statuses: [], echoes: [], quality: [] };
@@ -93,6 +103,11 @@ export function parseWebhook(body) {
           ev.replyId = r?.id; ev.text = r?.title;
         } else if (msg.type === 'button') { ev.text = msg.button.text; ev.replyId = msg.button.payload; }
         else ev.text = '';
+        // Photos and files: text stays '' so the normal flows behave as before; the IQAC One bridge reads ev.media
+        if ((msg.type === 'image' || msg.type === 'document') && msg[msg.type]?.id) {
+          const m = msg[msg.type];
+          ev.media = { id: m.id, mime: m.mime_type || '', filename: m.filename || '', caption: m.caption || '' };
+        }
         out.push(ev);
       }
     }
