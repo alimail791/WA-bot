@@ -140,6 +140,7 @@ export function startCron() {
     const r = await (await import('./classcoachJourney.js')).classcoachJourney();
     if (r.sent || r.skipped) console.log('[cc-journey]', JSON.stringify(r));
   }), tz);
+  cron.schedule('30 17 * * 4', safe('cc-yneet-promo', async () => (await import('./ccYneetPromo.js')).ccYneetPromo()), tz); // Thu 5:30 PM
   cron.schedule('15 11 * * *', safe('yneet-trial-journey', async () => (await import('./yneetJourney.js')).yneetTrialJourney()), tz);
   cron.schedule('*/10 * * * *', safe('yneet-welcome', async () => (await import('./yneetLifecycle.js')).welcomeTick()), tz);
   cron.schedule('30 17 * * *', safe('yneet-lifecycle', async () => (await import('./yneetLifecycle.js')).lifecycleDaily()), tz);

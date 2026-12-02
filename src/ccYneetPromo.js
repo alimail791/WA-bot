@@ -1,0 +1,116 @@
+// Weekly "YNeet for your students" WhatsApp to ClassCoach teachers — Thursday 5:30 PM IST.
+// Same 8-week rotation as the Thursday email from classcoach.in (lib/yneetPromo.js there).
+// Each teacher gets their own free YNeet practice link (sign-ups are credited to them).
+// Inside the 24-hour window: a free message with a button. Outside it: the template
+// cc_yneet_weekly, which this module submits to Meta itself and only uses once APPROVED.
+// STOP (handled by the bot) opts a teacher out; at most one per teacher per week, and
+// none on a day the ClassCoach journey already messaged them.
+import { config } from './config.js';
+import { db } from './store.js';
+import { send } from './providers/index.js';
+import { within24h } from './engine.js';
+import * as cc from './classcoachBridge.js';
+import { DAY } from './util.js';
+
+const HOUR = 60 * 60 * 1000;
+const CC = () => (process.env.CLASSCOACH_SITE_URL || 'https://www.classcoach.in').replace(/\/$/, '');
+const first = (name) => String(name || '').trim().split(/\s+/)[0] || 'there';
+const waPhone = (p) => { const d = String(p || '').replace(/\D/g, '').slice(-10); return /^[6-9]\d{9}$/.test(d) ? '91' + d : null; };
+const istDay = (t) => new Date(t + 5.5 * HOUR).toISOString().slice(0, 10);
+const studentLink = (id) => `https://www.yneet.in/?utm_source=classcoach&utm_medium=whatsapp&utm_campaign=t${id}`;
+
+export const TEMPLATE = {
+  name: 'cc_yneet_weekly',
+  language: 'en',
+  category: 'MARKETING',
+  components: [
+    {
+      type: 'BODY',
+      text: "Hi {{1}}, this week's YNeet update for your NEET students: {{2}}\n\nYour link (sign-ups are credited to you): {{3}}\n\nReply STOP to stop these messages.",
+      example: { body_text: [['Ravi', 'a free All-India NEET Mock every Sunday with All-India rank.', 'https://www.yneet.in/?utm_source=classcoach&utm_campaign=t7']] },
+    },
+  ],
+};
+
+// Keep in step with classcoach.in lib/yneetPromo.js (same order). `partner` items link to classcoach.in/yneet.
+export const WEEKS = [
+  { line: 'free daily NEET practice at home, 70,000+ questions, previous-year papers and full mocks, 30 days free.' },
+  { line: 'a free All-India NEET Mock every Sunday with All-India rank. A ready weekly test for your batch.' },
+  { line: "parents now get a free weekly WhatsApp report of their child's study days, scores and weak chapters." },
+  { line: 'a free NEET College Predictor for All-India quota and 10 state quotas. Share it with students and parents.' },
+  { line: 'earn 20% of the first payment and 10% on renewals as a YNeet partner, right from your ClassCoach account.', partner: true },
+  { line: 'YNeet is completely free for Class 6–8: chapter tests, daily science puzzles and a weekly Brain Teaser.' },
+  { line: 'a free NEET chapter-wise weightage map with a study plan, so students study the chapters that score most.' },
+  { line: 'YNeet logins for your whole batch from ₹1,200 per student per year, with a free 14-day pilot for 5 students.', partner: true },
+];
+const EPOCH = Date.UTC(2026, 11, 3); // Thursday 3 Dec 2026 = week 0 (same as the email)
+export const weekIndex = (now = Date.now()) => Math.floor((now + 5.5 * HOUR - EPOCH) / (7 * DAY));
+export const itemFor = (now = Date.now()) => WEEKS[((weekIndex(now) % WEEKS.length) + WEEKS.length) % WEEKS.length];
+
+export function compose(t, now = Date.now()) {
+  const item = itemFor(now);
+  const link = item.partner ? `${CC()}/yneet` : studentLink(t.id);
+  const n = first(t.name);
+  return {
+    text: `Hi ${n}, this week's YNeet update for your NEET students: ${item.line}\n\nYour link (sign-ups are credited to you):\n${link}\n\nReply STOP to stop these messages.`,
+    url: link, label: item.partner ? 'Open YNeet partner' : 'Copy my YNeet link',
+    params: [n, item.line, link],
+  };
+}
+
+// ---- template: submit once, then use only when APPROVED ----
+const graph = async (path, opts = {}) => {
+  const res = await fetch(`${config.wa.apiBase}/${path}`, { ...opts, headers: { Authorization: `Bearer ${config.wa.token}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || j.error) throw new Error(j.error?.error_user_msg || j.error?.message || String(res.status));
+  return j;
+};
+let status = { at: 0, value: 'unknown' };
+export async function templateStatus(force = false) {
+  if (!force && Date.now() - status.at < 30 * 60e3) return status.value;
+  if (config.provider !== 'meta' || !config.wa.token || !config.wa.wabaId) return 'not-configured';
+  const j = await graph(`${config.wa.wabaId}/message_templates?name=${TEMPLATE.name}&fields=name,status,language,rejected_reason`);
+  const hit = (j.data || []).find((x) => x.name === TEMPLATE.name && x.language === TEMPLATE.language);
+  status = { at: Date.now(), value: hit ? hit.status : 'missing' };
+  return status.value;
+}
+export async function ensureTemplate() {
+  let s = await templateStatus(true);
+  if (s === 'missing') {
+    const r = await graph(`${config.wa.wabaId}/message_templates`, { method: 'POST', body: JSON.stringify(TEMPLATE) });
+    s = r.status || 'PENDING';
+    status = { at: Date.now(), value: s };
+  }
+  console.log(`[cc-yneet-promo] template ${TEMPLATE.name}: ${s}`);
+  return s;
+}
+
+export async function ccYneetPromo(now = Date.now()) {
+  if (!cc.enabled()) return { sent: 0 };
+  const approved = (await templateStatus().catch(() => 'unknown')) === 'APPROVED';
+  const week = weekIndex(now), today = istDay(now);
+  let sent = 0, skipped = 0;
+  for (const t of await cc.journeyCandidates()) {
+    const phone = waPhone(t.phone);
+    if (!phone) continue;
+    const key = `cc-yneet-promo:${t.id}:${week}`;
+    if (await db.kv.findOne({ key })) continue;
+    if (await db.kv.findOne({ key: `cc-journey-day:${t.id}:${today}` })) { skipped++; continue; } // one message a day
+    const u = await db.users.findOne({ product: 'classcoach', phone });
+    if (u?.optedOut) continue;
+    const m = compose(t, now);
+    let res;
+    try {
+      if (u && within24h(u)) res = await send('classcoach', phone, { type: 'link', text: m.text, url: m.url, label: m.label });
+      else if (approved) res = await send('classcoach', phone, { type: 'template', name: TEMPLATE.name, params: m.params, direct: true });
+      else { skipped++; continue; }
+    } catch (e) { res = { ok: false, status: 'error', body: e.message }; }
+    if (res && res.ok === false) { console.warn('[cc-yneet-promo] send failed', phone, res.status, String(res.body || '').slice(0, 200)); skipped++; continue; }
+    await db.kv.insertOne({ key, at: new Date(now) });
+    await db.events.insertOne({ product: 'classcoach', phone, type: 'cc_yneet_promo', week, at: new Date(now) });
+    sent++;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  console.log(`[cc-yneet-promo] week ${week}: sent ${sent}, skipped ${skipped}${approved ? '' : ' (template not approved yet: only teachers inside the 24h window)'}`);
+  return { sent, skipped };
+}
