@@ -1,5 +1,5 @@
 // Weekly "YNeet for your students" WhatsApp to ClassCoach teachers — Thursday 5:30 PM IST.
-// Same 8-week rotation as the Thursday email from classcoach.in (lib/yneetPromo.js there).
+// Same 13-week rotation as the Thursday email from classcoach.in (lib/yneetPromo.js there).
 // Each teacher gets their own free YNeet practice link (sign-ups are credited to them).
 // Inside the 24-hour window: a free message with a button. Outside it: the template
 // cc_yneet_weekly, which this module submits to Meta itself and only uses once APPROVED.
@@ -13,11 +13,9 @@ import * as cc from './classcoachBridge.js';
 import { DAY } from './util.js';
 
 const HOUR = 60 * 60 * 1000;
-const CC = () => (process.env.CLASSCOACH_SITE_URL || 'https://www.classcoach.in').replace(/\/$/, '');
 const first = (name) => String(name || '').trim().split(/\s+/)[0] || 'there';
 const waPhone = (p) => { const d = String(p || '').replace(/\D/g, '').slice(-10); return /^[6-9]\d{9}$/.test(d) ? '91' + d : null; };
 const istDay = (t) => new Date(t + 5.5 * HOUR).toISOString().slice(0, 10);
-const studentLink = (id) => `https://www.yneet.in/?utm_source=classcoach&utm_medium=whatsapp&utm_campaign=t${id}`;
 
 export const TEMPLATE = {
   name: 'cc_yneet_weekly',
@@ -32,28 +30,35 @@ export const TEMPLATE = {
   ],
 };
 
-// Keep in step with classcoach.in lib/yneetPromo.js (same order). `partner` items link to classcoach.in/yneet.
+// Keep in step with classcoach.in lib/yneetPromo.js (same order, same topics). Links go through
+// the YNeet backend's /api/go/<topic> (clicks counted, sign-ups credited to the teacher).
 export const WEEKS = [
-  { line: 'free daily NEET practice at home, 70,000+ questions, previous-year papers and full mocks, 30 days free.' },
-  { line: 'a free All-India NEET Mock every Sunday with All-India rank. A ready weekly test for your batch.' },
-  { line: "parents now get a free weekly WhatsApp report of their child's study days, scores and weak chapters." },
-  { line: 'a free NEET College Predictor for All-India quota and 10 state quotas. Share it with students and parents.' },
-  { line: 'earn 20% of the first payment and 10% on renewals as a YNeet partner, right from your ClassCoach account.', partner: true },
-  { line: 'YNeet is completely free for Class 6–8: chapter tests, daily science puzzles and a weekly Brain Teaser.' },
-  { line: 'a free NEET chapter-wise weightage map with a study plan, so students study the chapters that score most.' },
-  { line: 'YNeet logins for your whole batch from ₹1,200 per student per year, with a free 14-day pilot for 5 students.', partner: true },
+  { topic: 'home', line: 'free daily NEET practice at home, 70,000+ questions, previous-year papers and full mocks, 30 days free.' },
+  { topic: 'books', line: 'chapter-wise NEET PYQ books with solutions for your students, ₹199 per subject or ₹499 for all three.' },
+  { topic: 'home', line: 'a free All-India NEET Mock every Sunday with All-India rank. A ready weekly test for your batch.' },
+  { topic: 'predictor', line: 'a free NEET College Predictor for All-India quota and 10 state quotas. Share it with students and parents.' },
+  { topic: 'partner', line: 'earn 20% of the first payment and 10% on renewals as a YNeet partner, right from your ClassCoach account.' },
+  { topic: 'widgets', line: 'free NEET widgets for your school or institute website (copy-paste code or our free WordPress plugin).' },
+  { topic: 'home', line: "parents now get a free weekly WhatsApp report of their child's study days, scores and weak chapters." },
+  { topic: 'compare', line: 'Compare Colleges shows medical colleges side by side, free. Useful for students and parents during counselling.' },
+  { topic: 'home', line: 'YNeet is completely free for Class 6–8: chapter tests, daily science puzzles and a weekly Brain Teaser.' },
+  { topic: 'registration', line: 'a free step-by-step NEET registration guide with a photo and signature resizer. Share it with your students.' },
+  { topic: 'weightage', line: 'a free NEET chapter-wise weightage map with a study plan, so students study the chapters that score most.' },
+  { topic: 'career', line: 'the ClassCoach career test for Class 10 and 12: aptitude and interests, with a stream and career report in 9 languages.' },
+  { topic: 'partner', line: 'YNeet logins for your whole batch from ₹1,200 per student per year, with a free 14-day pilot for 5 students.' },
 ];
+const GO = () => (process.env.YNEET_GO_URL || 'https://raiseacademy-production.up.railway.app/api/go').replace(/\/$/, '');
 const EPOCH = Date.UTC(2026, 11, 3); // Thursday 3 Dec 2026 = week 0 (same as the email)
 export const weekIndex = (now = Date.now()) => Math.floor((now + 5.5 * HOUR - EPOCH) / (7 * DAY));
 export const itemFor = (now = Date.now()) => WEEKS[((weekIndex(now) % WEEKS.length) + WEEKS.length) % WEEKS.length];
 
 export function compose(t, now = Date.now()) {
   const item = itemFor(now);
-  const link = item.partner ? `${CC()}/yneet` : studentLink(t.id);
+  const link = `${GO()}/${item.topic}?s=tw&r=t${t.id}`;
   const n = first(t.name);
   return {
     text: `Hi ${n}, this week's YNeet update for your NEET students: ${item.line}\n\nYour link (sign-ups are credited to you):\n${link}\n\nReply STOP to stop these messages.`,
-    url: link, label: item.partner ? 'Open YNeet partner' : 'Copy my YNeet link',
+    url: link, label: 'Open link',
     params: [n, item.line, link],
   };
 }

@@ -63,6 +63,15 @@ export function createApp() {
 <p>By using our WhatsApp assistant and websites you agree to use them for lawful study and teaching purposes. Test content belongs to ${config.wa.businessName} or the TestMandi seller who created it and may not be copied or resold. Purchases unlock digital access immediately and are non-refundable except where required by law or where access could not be delivered. Prices and plans are shown before payment. We may update these terms; the latest version is always on this page.</p>`)));
 
   app.get('/health', (_req, res) => res.json({ ok: true, provider: config.provider, store: config.store }));
+  // Numbers that replied STOP, for the Raise Academy backend, which also sends YNeet
+  // WhatsApp messages from this number (parent alerts, tips). Header x-optout-key = OPTOUT_SHARE_KEY.
+  app.get('/internal/optouts', async (req, res) => {
+    const key = process.env.OPTOUT_SHARE_KEY;
+    if (!key || req.get('x-optout-key') !== key) return res.sendStatus(401);
+    const product = String(req.query.product || 'yneet');
+    const users = await db.users.find({ product, optedOut: true });
+    res.json({ product, phones: [...new Set(users.map((u) => String(u.phone || '').replace(/\D/g, '').slice(-10)).filter((p) => p.length === 10))] });
+  });
 
   // ---- WhatsApp webhook ----------------------------------------------
   app.get('/webhooks/whatsapp', (req, res) => {

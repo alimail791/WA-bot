@@ -19,17 +19,17 @@ before(async () => {
   cc.setImpl({ journeyCandidates: async () => teachers, lookup: async () => null, applyPlan: async () => null });
 });
 
-test('rotation: same item all week, next item next Thursday, wraps after 8 weeks', () => {
+test('rotation: same item all week, next item next Thursday, wraps after 13 weeks', () => {
   assert.equal(promo.weekIndex(thu), 0);
   assert.equal(promo.itemFor(thu), promo.WEEKS[0]);
   assert.equal(promo.itemFor(thu + 6 * 86400e3), promo.WEEKS[0]);
   assert.equal(promo.itemFor(thu + 7 * 86400e3), promo.WEEKS[1]);
-  assert.equal(promo.itemFor(thu + 8 * 7 * 86400e3), promo.WEEKS[0]);
+  assert.equal(promo.itemFor(thu + 13 * 7 * 86400e3), promo.WEEKS[0]);
   const m = promo.compose({ id: 7, name: 'Ravi Kumar' }, thu);
   assert.deepEqual(m.params.slice(0, 1), ['Ravi']);
-  assert.match(m.params[2], /utm_campaign=t7$/);
+  assert.match(m.params[2], /\/go\/home\?s=tw&r=t7$/);
   const partner = promo.compose({ id: 7, name: 'Ravi' }, thu + 4 * 7 * 86400e3);
-  assert.match(partner.params[2], /classcoach\.in\/yneet$/);
+  assert.match(partner.params[2], /\/go\/partner\?s=tw&r=t7$/);
 });
 
 test('sends once a week: 24h window gets a free message, others wait for the template; opt-out and busy days skipped', async () => {
@@ -47,7 +47,7 @@ test('sends once a week: 24h window gets a free message, others wait for the tem
   assert.equal(r.sent, 1);
   const a = sim.messages('classcoach', '919876500011');
   assert.equal(a.length, 1);
-  assert.match(a[0].text || JSON.stringify(a[0]), /utm_campaign=t1/);
+  assert.match(a[0].text || JSON.stringify(a[0]), /r=t1/);
   assert.equal(sim.messages('classcoach', '919876500012').length, 0, 'waits for approved template');
   assert.equal(sim.messages('classcoach', '919876500013').length, 0, 'opted out');
   assert.equal(sim.messages('classcoach', '919876500014').length, 0, 'one message a day');

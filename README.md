@@ -140,7 +140,7 @@ Inside 24 hours of a person's last message, the bot replies for free. To message
 
 Lifecycle messages (`src/yneetLifecycle.js`): welcome every 10 minutes from 8 AM to 9:30 PM IST; verify, parent, refer and miss-you once a day at 5:30 PM IST, at most one per student per day and never on a day the trial journey already messaged them.
 
-**Weekly "YNeet for your students" to ClassCoach teachers** (`src/ccYneetPromo.js`, Thursdays 5:30 PM IST): template `cc_yneet_weekly` (Marketing) is submitted to Meta automatically at start-up and used once APPROVED; until then only teachers inside the 24-hour window get it (as a free message). Same 8-week rotation as the Thursday email from classcoach.in (`lib/yneetPromo.js`). One per teacher per week; STOP opts out.
+**Weekly "YNeet for your students" to ClassCoach teachers** (`src/ccYneetPromo.js`, Thursdays 5:30 PM IST): template `cc_yneet_weekly` (Marketing) is submitted to Meta automatically at start-up and used once APPROVED; until then only teachers inside the 24-hour window get it (as a free message). Same 13-week rotation as the Thursday email from classcoach.in (`lib/yneetPromo.js`). One per teacher per week; STOP opts out.
 
 The five `TEMPLATE_YNEET_TRIAL_*` templates drive the 30-day trial journey (`src/yneetJourney.js`, daily 11:15 IST, needs `YNEET_DATABASE_URL`). Give each one a "Visit website" button with the static URL `https://app.yneet.in/pricing` (D3: `https://app.yneet.in`). Inside the 24-hour window the bot sends a free message with a button instead.
 
