@@ -24,6 +24,10 @@ if (ccBridge.enabled()) {
     .then((r) => console.log(`[classcoach] link to classcoach.in: ${r}`))
     .catch((e) => console.error(`[classcoach] could not reach classcoach.in: ${e.message}`));
 }
+// WhatsApp sign-in codes: make sure the "otp_code" authentication template exists (Meta approves it).
+import('./otp.js').then((m) => m.ensureTemplate())
+  .then((st) => console.log(`[otp] WhatsApp code template: ${st}`))
+  .catch((e) => console.error('[otp] template setup failed:', e.message));
 if (config.enableCron) startCron();
 import('./yneetJourney.js').then((m) => m.previewTrialJourney())
   .then((r) => r && console.log('[yneet-trial] journey preview', JSON.stringify(r)))

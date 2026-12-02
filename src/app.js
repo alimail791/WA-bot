@@ -20,6 +20,7 @@ import { markPaid, razorpayWebhook, verifyCheckout, syncOrder } from './payments
 import { testPage, resultPage, messagePage, devPayPage, payPage } from './pages.js';
 import { hmac, safeEqual, maskPhone, waLink, sign, verify } from './util.js';
 import { seed } from './seed.js';
+import * as otp from './otp.js';
 import { mountAdminAuth, needAdmin, adminHome } from './adminAuth.js';
 
 function productForNumber(phoneNumberId) {
@@ -71,6 +72,39 @@ export function createApp() {
     const product = String(req.query.product || 'yneet');
     const users = await db.users.find({ product, optedOut: true });
     res.json({ product, phones: [...new Set(users.map((u) => String(u.phone || '').replace(/\D/g, '').slice(-10)).filter((p) => p.length === 10))] });
+  });
+
+  // ---- One-time codes on WhatsApp (classcoach.in signup) ---------------
+  // Header x-internal-key = CLASSCOACH_BOT_KEY (the same secret classcoach.in calls WA_BOT_KEY) or ADMIN_KEY.
+  const otpKeyOk = (req) => {
+    const k = req.get('x-internal-key') || '';
+    return !!k && [process.env.CLASSCOACH_BOT_KEY, config.adminKey].some((v) => v && safeEqual(k, v));
+  };
+  const otpHits = new Map(); // phone -> send times in the last hour
+  app.post('/internal/otp', async (req, res) => {
+    if (!otpKeyOk(req)) return res.sendStatus(401);
+    const { phone, code, product, brand } = req.body || {};
+    const p = String(phone || '').replace(/\D/g, '').slice(-10);
+    const now = Date.now();
+    const recent = (otpHits.get(p) || []).filter((t) => now - t < 3600e3);
+    if (recent.length >= 6) return res.status(429).json({ ok: false, error: 'too many codes for this number; try later' });
+    otpHits.set(p, [...recent, now]);
+    try {
+      const r = await otp.sendOtp({ product: products[product] ? product : 'classcoach', phone, code, brand: String(brand || 'ClassCoach').slice(0, 30) });
+      if (!r.ok) console.warn(`[otp] not sent to ...${p.slice(-4)}: ${r.error}`);
+      res.status(r.ok ? 200 : 502).json(r);
+    } catch (e) {
+      console.error('[otp]', e.message);
+      res.status(500).json({ ok: false, error: e.message });
+    }
+  });
+  app.get('/internal/otp/status', async (req, res) => {
+    if (!otpKeyOk(req)) return res.sendStatus(401);
+    res.json({ template: otp.TEMPLATE, status: await otp.templateStatus(true).catch((e) => 'error: ' + e.message) });
+  });
+  app.post('/internal/otp/setup', async (req, res) => {
+    if (!otpKeyOk(req)) return res.sendStatus(401);
+    res.json({ template: otp.TEMPLATE, status: await otp.ensureTemplate().catch((e) => 'error: ' + e.message) });
   });
 
   // ---- WhatsApp webhook ----------------------------------------------
