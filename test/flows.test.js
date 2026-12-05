@@ -737,7 +737,7 @@ test('TestMandi enquiries: about, seller pitch and CSV format', async () => {
 });
 
 test('YNeet: free score check gives score, rank and weak chapters, offers the free trial, alerts the owner, follows up once', async () => {
-  const P = 'yneet', ph = '919000000077', owner = '919443424064';
+  const P = 'yneet', ph = '919000000077', owner = '919000000099';
   process.env.OWNER_PHONES = owner;
   await say(P, owner, 'Hi'); // owner messaged recently, so alerts can be sent as free text
   fresh(P, owner);
