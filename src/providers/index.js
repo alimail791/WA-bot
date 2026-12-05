@@ -15,12 +15,39 @@ export function provider() {
   return providers[config.provider] || sim;
 }
 
+// Our own business number(s): never message them (they were saved as a user/teacher by mistake,
+// and every job kept retrying them). Override with OWN_NUMBERS=91xxxxxxxxxx,91yyyyyyyyyy
+const ownNumbers = () => String(process.env.OWN_NUMBERS || '919443424064').split(',').map((s) => s.replace(/\D/g, '').slice(-10)).filter(Boolean);
+export const isOwnNumber = (phone) => ownNumbers().includes(String(phone || '').replace(/\D/g, '').slice(-10));
+
+const HOUR = 60 * 60 * 1000;
+export const istDay = (t = Date.now()) => new Date(t + 5.5 * HOUR).toISOString().slice(0, 10);
+
+// Paid template messages counted per IST day and template name (kv key "tpl-count:<day>"),
+// so the daily report shows where the WhatsApp money goes.
+async function countTemplate(name) {
+  try {
+    const { db } = await import('../store.js');
+    await db.kv.updateOne({ key: `tpl-count:${istDay()}` }, { $inc: { [`n.${String(name || 'unknown').replace(/[.$]/g, '_')}`]: 1, total: 1 } }, { upsert: true });
+  } catch (e) { console.error('[tpl-count]', e.message); }
+}
+export async function templateCounts(day = istDay()) {
+  const { db } = await import('../store.js');
+  const row = await db.kv.findOne({ key: `tpl-count:${day}` });
+  return { total: row?.total || 0, byName: row?.n || {} };
+}
+
 export async function send(product, phone, msg) {
+  if (isOwnNumber(phone)) return { ok: true, skipped: 'own-number' };
+  let res;
   // Template messages can go through AiSensy's Campaign API when its key is set
   if (msg.type === 'template' && !msg.direct && config.aisensy.apiKey && config.provider !== 'sim') {
-    return aisensy.sendTemplate(phone, msg);
+    res = await aisensy.sendTemplate(phone, msg);
+  } else {
+    res = await provider().send(product, phone, clamp(msg));
   }
-  return provider().send(product, phone, clamp(msg));
+  if (msg.type === 'template' && res && res.ok !== false) await countTemplate(msg.name);
+  return res;
 }
 
 // Enforce WhatsApp limits so a long title never makes Meta reject the whole message.

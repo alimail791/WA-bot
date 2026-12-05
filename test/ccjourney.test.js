@@ -53,6 +53,7 @@ test('templates outside the 24h window, once per stage, one a day, opt-out respe
   process.env.TEMPLATE_CC_VERIFY = 'cc_verify';
   process.env.TEMPLATE_CC_MISS_YOU = 'cc_miss_you';
   process.env.TEMPLATE_CC_REFER = 'cc_refer';
+  process.env.CC_PAID_STAGES = 'welcome,verify,miss,refer';
   sim.clear();
   teachers = [
     { ...base, id: 1, name: 'Asha Rao', phone: '+91 98765 00001', createdAt: ago(1), lastActiveAt: ago(0.5) },
@@ -75,6 +76,27 @@ test('templates outside the 24h window, once per stage, one a day, opt-out respe
   assert.equal(v.name, 'cc_verify'); assert.deepEqual(v.buttons, ['cc:verify']);
   const r4 = await classcoachJourney(now + 2 * DAY);
   assert.equal(r4.sent, 0, 'each stage only once');
+  delete process.env.CC_PAID_STAGES;
+});
+
+test('cost control: miss/refer never paid by default, own number skipped, daily template cap', async () => {
+  const later = now + 30 * DAY;
+  const ago2 = (d) => new Date(later - d * DAY).toISOString();
+  sim.clear();
+  process.env.CC_JOURNEY_DAILY_TEMPLATES = '1';
+  teachers = [
+    { ...base, id: 11, name: 'Deepa', phone: '9876500011', createdAt: ago2(12), lastActiveAt: ago2(8), phoneVerified: true }, // miss only
+    { ...base, id: 12, name: 'Own', phone: '9443424064', createdAt: ago2(0.1), lastActiveAt: ago2(0.1) }, // our own number
+    { ...base, id: 13, name: 'Esha', phone: '9876500013', createdAt: ago2(0.1), lastActiveAt: ago2(0.1) }, // welcome
+    { ...base, id: 14, name: 'Farah', phone: '9876500014', createdAt: ago2(0.2), lastActiveAt: ago2(0.2) }, // welcome, over cap
+  ];
+  const r = await classcoachJourney(later);
+  assert.equal(r.sent, 1); assert.equal(r.paid, 1);
+  assert.equal(sim.messages('classcoach', '919876500011').length, 0, 'miss is free-window only');
+  assert.equal(sim.messages('classcoach', '919443424064').length, 0, 'own number never messaged');
+  assert.equal(sim.messages('classcoach', '919876500013')[0].name, 'cc_welcome');
+  assert.equal(sim.messages('classcoach', '919876500014').length, 0, 'daily cap reached');
+  delete process.env.CC_JOURNEY_DAILY_TEMPLATES;
 });
 
 test('no template set: nothing sent outside the window', async () => {

@@ -9,7 +9,7 @@
 // message with a button; outside it, the approved template in TEMPLATE_CC_<STAGE> (see README).
 // No template set → that stage waits. STOP opts a teacher out of all of them.
 import { db } from './store.js';
-import { send } from './providers/index.js';
+import { send, isOwnNumber } from './providers/index.js';
 import { within24h } from './engine.js';
 import * as cc from './classcoachBridge.js';
 import { DAY } from './util.js';
@@ -76,13 +76,21 @@ export function compose(stage, t, now = Date.now()) {
   }
 }
 
-async function sendStage(phone, stage, m, u) {
+// Cost control: "miss" and "refer" are marketing, so they go only as free in-window messages
+// (CC_PAID_STAGES=welcome,verify by default; add miss,refer to pay for them again).
+// Paid templates are also capped per day (CC_JOURNEY_DAILY_TEMPLATES, default 10).
+const PAID_STAGES = () => String(process.env.CC_PAID_STAGES || 'welcome,verify').split(',').map((s) => s.trim());
+const DAILY_TEMPLATES = () => Math.max(0, Number(process.env.CC_JOURNEY_DAILY_TEMPLATES ?? 10) || 0);
+
+async function sendStage(phone, stage, m, u, budget) {
   const tpl = process.env[TEMPLATE_ENV[stage]];
   if (u && within24h(u)) {
     if (stage === 'verify') return send('classcoach', phone, { type: 'buttons', text: m.text, buttons: [m.button] });
     return send('classcoach', phone, { type: 'link', text: m.text, url: m.url, label: m.label });
   }
   if (!tpl) return null; // no approved template yet: try again next run
+  if (!PAID_STAGES().includes(stage) || budget.left <= 0) return null; // free-window only, or today's paid budget used
+  budget.left--;
   return send('classcoach', phone, { type: 'template', name: tpl, params: m.params, ...(stage === 'verify' ? { buttons: ['cc:verify'] } : {}), direct: true });
 }
 
@@ -91,9 +99,12 @@ export async function classcoachJourney(now = Date.now()) {
   const list = await cc.journeyCandidates();
   const today = istDay(now);
   let sent = 0, skipped = 0;
+  const budgetRow = await db.kv.findOne({ key: `cc-journey-paid:${today}` });
+  const budget = { left: DAILY_TEMPLATES() - (budgetRow?.n || 0) };
+  const startLeft = budget.left;
   for (const t of list) {
     const phone = waPhone(t.phone);
-    if (!phone) continue;
+    if (!phone || isOwnNumber(phone)) continue;
     const stages = stageFor(t, now) || [];
     if (!stages.length) continue;
     if (await db.kv.findOne({ key: `cc-journey-day:${t.id}:${today}` })) continue;
@@ -105,7 +116,7 @@ export async function classcoachJourney(now = Date.now()) {
       if (stage === 'verify' && t.phoneVerified && t.emailVerified) continue;
       const m = compose(stage, t, now);
       let res;
-      try { res = await sendStage(phone, stage, m, u); } catch (e) { res = { ok: false, status: 'error', body: e.message }; }
+      try { res = await sendStage(phone, stage, m, u, budget); } catch (e) { res = { ok: false, status: 'error', body: e.message }; }
       if (res === null) { skipped++; continue; } // template not configured: try the next stage
       if (res && res.ok === false) { console.warn('[cc-journey] send failed', stage, phone, res.status, String(res.body || '').slice(0, 200)); skipped++; break; }
       await db.kv.insertOne({ key: doneKey, at: new Date(now), stage });
@@ -115,7 +126,9 @@ export async function classcoachJourney(now = Date.now()) {
       break;
     }
   }
-  return { sent, skipped };
+  const paid = startLeft - budget.left;
+  if (paid > 0) await db.kv.updateOne({ key: `cc-journey-paid:${today}` }, { $inc: { n: paid } }, { upsert: true });
+  return { sent, skipped, paid };
 }
 
 // Dry run for the start-up log: how many teachers are in each stage right now.

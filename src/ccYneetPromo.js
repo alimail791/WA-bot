@@ -7,7 +7,7 @@
 // none on a day the ClassCoach journey already messaged them.
 import { config } from './config.js';
 import { db } from './store.js';
-import { send } from './providers/index.js';
+import { send, isOwnNumber } from './providers/index.js';
 import { within24h } from './engine.js';
 import * as cc from './classcoachBridge.js';
 import { DAY } from './util.js';
@@ -90,14 +90,22 @@ export async function ensureTemplate() {
   return s;
 }
 
+// Cost control: the paid template goes out only every CC_PROMO_EVERY_WEEKS weeks (default 2) and
+// only to teachers active on classcoach.in in the last CC_PROMO_ACTIVE_DAYS days (default 7).
+// Teachers inside the free 24h window still get it every week.
+const EVERY = () => Math.max(1, Number(process.env.CC_PROMO_EVERY_WEEKS) || 2);
+const ACTIVE_DAYS = () => Math.max(1, Number(process.env.CC_PROMO_ACTIVE_DAYS) || 7);
+const lastActive = (t) => { const s = t.lastActiveAt || t.createdAt; if (!s) return 0; const v = new Date(/Z$|[+-]\d\d:?\d\d$/.test(String(s)) ? s : String(s).replace(' ', 'T') + 'Z').getTime(); return Number.isFinite(v) ? v : 0; };
+
 export async function ccYneetPromo(now = Date.now()) {
   if (!cc.enabled()) return { sent: 0 };
-  const approved = (await templateStatus().catch(() => 'unknown')) === 'APPROVED';
   const week = weekIndex(now), today = istDay(now);
+  const paidWeek = week % EVERY() === 0;
+  const approved = paidWeek && (await templateStatus().catch(() => 'unknown')) === 'APPROVED';
   let sent = 0, skipped = 0;
   for (const t of await cc.journeyCandidates()) {
     const phone = waPhone(t.phone);
-    if (!phone) continue;
+    if (!phone || isOwnNumber(phone)) continue;
     const key = `cc-yneet-promo:${t.id}:${week}`;
     if (await db.kv.findOne({ key })) continue;
     if (await db.kv.findOne({ key: `cc-journey-day:${t.id}:${today}` })) { skipped++; continue; } // one message a day
@@ -107,7 +115,7 @@ export async function ccYneetPromo(now = Date.now()) {
     let res;
     try {
       if (u && within24h(u)) res = await send('classcoach', phone, { type: 'link', text: m.text, url: m.url, label: m.label });
-      else if (approved) res = await send('classcoach', phone, { type: 'template', name: TEMPLATE.name, params: m.params, direct: true });
+      else if (approved && now - lastActive(t) <= ACTIVE_DAYS() * DAY) res = await send('classcoach', phone, { type: 'template', name: TEMPLATE.name, params: m.params, direct: true });
       else { skipped++; continue; }
     } catch (e) { res = { ok: false, status: 'error', body: e.message }; }
     if (res && res.ok === false) { console.warn('[cc-yneet-promo] send failed', phone, res.status, String(res.body || '').slice(0, 200)); skipped++; continue; }
@@ -116,6 +124,6 @@ export async function ccYneetPromo(now = Date.now()) {
     sent++;
     await new Promise((r) => setTimeout(r, 250));
   }
-  console.log(`[cc-yneet-promo] week ${week}: sent ${sent}, skipped ${skipped}${approved ? '' : ' (template not approved yet: only teachers inside the 24h window)'}`);
+  console.log(`[cc-yneet-promo] week ${week}: sent ${sent}, skipped ${skipped}${approved ? '' : paidWeek ? ' (template not approved yet: only teachers inside the 24h window)' : ' (free week: only teachers inside the 24h window)'}`);
   return { sent, skipped };
 }

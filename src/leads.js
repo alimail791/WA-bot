@@ -807,6 +807,12 @@ export async function dailySummary() {
     `Last 24h: ${sent} sent · ${replied} replied · ${taps} button taps · ${stops} stops · ${paid.length} paid (₹${paid.reduce((s, l) => s + (l.revenue || 0), 0)})`,
     `Campaign: ${c.running ? `running, ${c.dailyCap}/day` : `paused${c.pausedReason ? ' (' + c.pausedReason + ')' : ''}`}`,
   ];
+  try {
+    const { templateCounts, istDay } = await import('./providers/index.js');
+    const tc = await templateCounts(istDay(Date.now() - DAY));
+    const top = Object.entries(tc.byName).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ');
+    lines.push(`💸 Paid WhatsApp templates yesterday: ${tc.total} (≈₹${Math.round(tc.total * 0.9)} max)${top ? `\n${top}` : ''}`);
+  } catch (e) { console.error('[lead-summary] template counts', e.message); }
   if (hot.length) lines.push('', '🔥 Waiting for you:', ...hot.map((l) => `• ${who(l)}: ${chatLink(l.phone)}`));
   await alertOwner(lines.join('\n'));
   return lines.join('\n');
