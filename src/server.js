@@ -46,6 +46,8 @@ import('./classcoachJourney.js').then((m) => m.previewJourney())
   .catch((e) => console.error('[cc-journey] preview failed', e.message));
 import('./ccYneetPromo.js').then((m) => m.ensureTemplate())
   .catch((e) => console.error('[cc-yneet-promo] template check failed', e.message));
+import('./ccFlyPromo.js').then((m) => m.ensureTemplate())
+  .catch((e) => console.error('[cc-fly-promo] template check failed', e.message));
 if (tmSync.enabled() && config.store === 'mongo') tmSync.startSync(Number(process.env.TESTMANDI_SYNC_MINUTES || 15));
 
 createApp().listen(config.port, () => {
