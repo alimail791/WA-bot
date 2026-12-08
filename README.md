@@ -9,7 +9,7 @@ Students, buyers and tutors use it from WhatsApp with no app and no login: their
 |---|---|---|---|
 | Who chats | NEET student | Test buyer (seller gets alerts) | Tutor; students join by link |
 | Entry | `Hi`, ads, `Hi REF CODE` from a friend | `TEST CODE` from a seller's share link | `Hi` (tutor), `JOIN CODE` (student) |
-| Free hook | 30-day free trial, daily quiz, quick chapter practice, 1 free NEET mock, 1 chapter test a day | 5 free sample questions, free tests | 1-month free trial, 10 students |
+| Free hook | 7-day free trial (14 with a friend's link), daily quiz, quick chapter practice, 1 free NEET mock, 1 chapter test a day | 5 free sample questions, free tests | 7-day free trial, 10 students (institutes: 4 days) |
 | Paid | 30 days free once, then monthly by class (₹300–₹600 a month, 1–12 months at a time, each to month end), same as app.yneet.in | Test price (seller keeps 80%, same as testmandi.in) · bundles | Starter ₹499 · Growth ₹999 · Pro ₹1,999 (2 months, or ₹2,499 / ₹4,999 / ₹9,999 a year) · NEET/JEE ₹599–₹1,999 a month or yearly, same as classcoach.in |
 | Brings people back | Streaks, 7 PM reminder, referral credits, Sunday parent report | Rank among buyers, rating, seller's pack and other tests | Results as they arrive, reminders, upgrade when class grows |
 
@@ -36,7 +36,7 @@ Class selection (sets the monthly price), daily quiz with streaks, chapter pract
 | YNeet | `Hi REF CODE` | 1 free premium test after first quiz | 1 free premium test, plus 1 free month when the friend buys Monthly |
 | TestMandi buyer | `Hi TREF CODE` | ₹10 off first test | ₹10 wallet credit when the friend buys (used automatically) |
 | TestMandi seller | `Hi SREF CODE` | Keeps the normal 80% | 5% of the invited seller's sales for 6 months, paid from TestMandi's share |
-| ClassCoach | `Hi CREF CODE` | 1-month free trial | 2 months free for every 2 teachers who buy a plan |
+| ClassCoach | `Hi CREF CODE` | 7-day free trial | 2 months free for every 2 teachers who buy a plan |
 
 People get their link by sending `REFER` (TestMandi sellers: `SELLER`).
 
@@ -130,6 +130,8 @@ Inside 24 hours of a person's last message, the bot replies for free. To message
 | `TEMPLATE_YNEET_TRIAL_D7` | Marketing | Week 1 done, {{1}}! You solved {{2}} questions with {{3}} accuracy. Your weakest chapter is {{4}}. Practise it today on YNeet. |
 | `TEMPLATE_YNEET_TRIAL_D20` | Marketing | Hi {{1}}, 10 days left in your YNeet free trial. Your full mock score: {{2}}. Take one full NEET mock this week to see how far you've come. |
 | `TEMPLATE_YNEET_TRIAL_D27` | Marketing | Hi {{1}}, your YNeet free trial ends in 3 days. This month: {{2}} days studied, {{3}} tests. Continue from ₹399/month, or ₹3,199 for a full year. Your progress stays saved. |
+
+> **Dec 2026:** the trial is now 7 days. `TEMPLATE_YNEET_TRIAL_D27` is no longer used; the "ends in 2 days" and "ends tomorrow" reminders use the `yneet_trial_ending` template (and ClassCoach the `cc_trial_ending` template), both defined in `src/trialTemplates.js` and submitted to Meta automatically at start-up. They are used once Meta approves them; until then only students/teachers inside the 24-hour window get the reminder. Set `TEMPLATE_YNEET_TRIAL_ENDING` / `TEMPLATE_CC_TRIAL_ENDING` to use your own template names instead (same parameters: name, "tomorrow"/"in 2 days", then for YNeet days studied and tests taken). D7 and D20 only go to the remaining 30-day trials.
 | `TEMPLATE_YNEET_TRIAL_ENDED` | Marketing | Hi {{1}}, your YNeet free trial has ended. Your tests, mistake notebook and streak are saved. Pick a plan to carry on from where you stopped. |
 
 | `TEMPLATE_YNEET_WELCOME` | Marketing | Hi {{1}}, welcome to YNeet! Your account is ready. Start with one 20-minute chapter test today and see your weak chapters. Any doubt, just reply to this message. |
@@ -142,7 +144,7 @@ Lifecycle messages (`src/yneetLifecycle.js`): welcome every 10 minutes from 8 AM
 
 **Weekly "YNeet for your students" to ClassCoach teachers** (`src/ccYneetPromo.js`, Thursdays 5:30 PM IST): template `cc_yneet_weekly` (Marketing) is submitted to Meta automatically at start-up and used once APPROVED; until then only teachers inside the 24-hour window get it (as a free message). Same 13-week rotation as the Thursday email from classcoach.in (`lib/yneetPromo.js`). One per teacher per week; STOP opts out.
 
-The five `TEMPLATE_YNEET_TRIAL_*` templates drive the 30-day trial journey (`src/yneetJourney.js`, daily 11:15 IST, needs `YNEET_DATABASE_URL`). Give each one a "Visit website" button with the static URL `https://app.yneet.in/pricing` (D3: `https://app.yneet.in`). Inside the 24-hour window the bot sends a free message with a button instead.
+The five `TEMPLATE_YNEET_TRIAL_*` templates drive the free trial journey (`src/yneetJourney.js`, daily 11:15 IST, needs `YNEET_DATABASE_URL`). Give each one a "Visit website" button with the static URL `https://app.yneet.in/pricing` (D3: `https://app.yneet.in`). Inside the 24-hour window the bot sends a free message with a button instead.
 
 #### TestMandi account messages (`src/tmLifecycle.js`)
 Every 30 min, 10:00–20:00 IST, reading testmandi.in's users (needs `TESTMANDI_SYNC=true`). At most one message per user per run, each sent once. Welcome and verify go only to accounts created after the first run (or `TM_LIFECYCLE_SINCE`). Set `TM_LIFECYCLE=off` to pause.

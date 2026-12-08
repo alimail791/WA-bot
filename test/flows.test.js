@@ -93,7 +93,7 @@ async function yneetUser(ph, cls = '12th', name = 'Student') {
   return say('yneet', ph, '', `y:cls:${cls}`);
 }
 
-test('YNeet: class first, daily quiz, free NEET-pattern mock, free 30-day trial, then unlimited mocks', async () => {
+test('YNeet: class first, daily quiz, free NEET-pattern mock, free 7-day trial, then unlimited mocks', async () => {
   const P = 'yneet', ph = '919000000001';
   let m = await yneetUser(ph);
   assert.ok(choice(m, 'Start free test'), 'new Class 11/12 students are offered the free score check first');
@@ -110,10 +110,10 @@ test('YNeet: class first, daily quiz, free NEET-pattern mock, free 30-day trial,
   assert.match(textOf(m), /Score: \d+\/720/);
   assert.doesNotMatch(textOf(m), /Estimated rank/, 'rank estimate is a paid feature');
   m = await tap(P, ph, m, 'y:buy:trial30d');
-  assert.match(textOf(m), /30-day free trial is on/);
+  assert.match(textOf(m), /7-day free trial is on/);
   assert.ok(!lastLink(m) || !/pay/i.test(lastLink(m).url), 'no payment for the trial');
   const u = await db.users.findOne({ product: P, phone: ph });
-  assert.ok(new Date(u.plan.until) - Date.now() > 29.9 * 86400e3);
+  assert.ok(new Date(u.plan.until) - Date.now() > 6.9 * 86400e3);
   assert.equal(u.trialUsed, true);
   assert.ok(u.mistakes.length > 0, 'wrong answers from the mock are saved');
   m = await say(P, ph, 'MOCK');
@@ -138,7 +138,7 @@ test('YNeet: buy several months at once; early renewal adds after the current pl
   const P = 'yneet', ph = '919000000017';
   await yneetUser(ph, 'Dropper');
   let m = await say(P, ph, 'PLANS');
-  assert.ok(choice(m, '30-day free trial'), 'trial offered before it is used');
+  assert.ok(choice(m, '7-day free trial'), 'trial offered before it is used');
   assert.ok(choice(m, '6 months · ₹3,600') || choice(m, '6 months · ₹3600'), 'multi-month rows priced N × monthly');
   m = await say(P, ph, '', 'y:buy:m3');
   assert.match(textOf(m), /3 months \(Class Dropper\)/);
@@ -292,7 +292,7 @@ test('TestMandi: bundle unlocks all its tests', async () => {
 test('ClassCoach: tutor makes quiz, student joins and submits, tutor sees results', async () => {
   const P = 'classcoach', tutor = '919000000040', st = '919000000041';
   let m = await say(P, tutor, 'Hi', '', 'Ravi Kumar');
-  assert.match(textOf(m), /1-month free trial/);
+  assert.match(textOf(m), /7-day free trial/);
   m = await tap(P, tutor, m, 'cc:new');
   m = await tap(P, tutor, m, 'cc:subj:Class 10 Science');
   m = await say(P, tutor, 'Light');
@@ -751,7 +751,7 @@ test('YNeet: free score check gives score, rank and weak chapters, offers the fr
   m = fresh(P, ph);
   assert.match(textOf(m), /Projected score: \d+\/720/);
   assert.match(textOf(m), /Estimated rank:/, 'the score check shows the rank for free');
-  assert.ok(choice(m, '30 days free'));
+  assert.ok(choice(m, '7 days free'));
   assert.ok(choice(m, 'Talk to a mentor'));
   const alert = textOf(fresh(P, owner));
   assert.match(alert, /Call this student now/);

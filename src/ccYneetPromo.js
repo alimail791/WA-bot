@@ -33,7 +33,7 @@ export const TEMPLATE = {
 // Keep in step with classcoach.in lib/yneetPromo.js (same order, same topics). Links go through
 // the YNeet backend's /api/go/<topic> (clicks counted, sign-ups credited to the teacher).
 export const WEEKS = [
-  { topic: 'home', line: 'free daily NEET practice at home, 70,000+ questions, previous-year papers and full mocks, 30 days free.' },
+  { topic: 'home', line: 'free daily NEET practice at home, 70,000+ questions, previous-year papers and full mocks, 7 days free.' },
   { topic: 'books', line: 'chapter-wise NEET PYQ books with solutions for your students, ₹199 per subject or ₹499 for all three.' },
   { topic: 'home', line: 'a free All-India NEET Mock every Sunday with All-India rank. A ready weekly test for your batch.' },
   { topic: 'predictor', line: 'a free NEET College Predictor for All-India quota and 10 state quotas. Share it with students and parents.' },
@@ -45,7 +45,7 @@ export const WEEKS = [
   { topic: 'registration', line: 'a free step-by-step NEET registration guide with a photo and signature resizer. Share it with your students.' },
   { topic: 'weightage', line: 'a free NEET chapter-wise weightage map with a study plan, so students study the chapters that score most.' },
   { topic: 'career', line: 'the ClassCoach career test for Class 10 and 12: aptitude and interests, with a stream and career report in 9 languages.' },
-  { topic: 'partner', line: 'YNeet logins for your whole batch from ₹1,200 per student per year, with a free 14-day pilot for 5 students.' },
+  { topic: 'partner', line: 'YNeet logins for your whole batch from ₹1,200 per student per year, with a free 4-day pilot for 5 students.' },
 ];
 const GO = () => (process.env.YNEET_GO_URL || 'https://raiseacademy-production.up.railway.app/api/go').replace(/\/$/, '');
 const EPOCH = Date.UTC(2026, 11, 3); // Thursday 3 Dec 2026 = week 0 (same as the email)

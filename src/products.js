@@ -9,8 +9,9 @@ export const products = {
     exam: 'NEET',
     classes: ['6th', '7th', '8th', '9th', '10th', '11th', '12th', 'Dropper'],
     // Same plans and prices as app.yneet.in (subscriptionController.js)
-    // Free 30-day full-access trial, once per student (replaces the old ₹99 / 5-day plan)
-    trial: { id: 'trial30d', key: 'TRIAL_30D', title: '30-day free trial', price: 0, days: 30 },
+    // Free 7-day full-access trial, once per student (30 days until Dec 2026; the id/key keep the
+    // old names because buttons and app.yneet.in's subscription rows use them)
+    trial: { id: 'trial30d', key: 'TRIAL_30D', title: '7-day free trial', price: 0, days: 7 },
     // Monthly plan: buy 1 to 12 months in one payment; these are the quick choices shown in chat
     monthOptions: [1, 3, 6, 12],
     maxMonths: 12,
@@ -53,7 +54,7 @@ export const products = {
     botName: 'ClassCoach',
     webBase: 'https://classcoach.in',
     // Same plans and rules as classcoach.in (lib/plans.js, lib/referrals.js)
-    trialDays: 30, // 1-month free trial
+    trialDays: 7, // 7-day free trial (1 month until Dec 2026)
     trialStudents: 10,
     graceStudents: 0, // after the limit, new students wait until the teacher upgrades
     quizSize: 10,

@@ -455,7 +455,7 @@ export async function schoolTools(lead) {
     '',
     `More: ${CC_SITE}/question-paper-generator\n${CC_SITE}/omr-sheet-scanner`,
   ].join('\n') });
-  await send('classcoach', lead.phone, { type: 'link', text: 'Free 1-month trial, no card needed. Sign up with this WhatsApp number as your phone so updates reach you here.', url: `${CC_SITE}/signup?next=/papers`, label: 'Start free trial' });
+  await send('classcoach', lead.phone, { type: 'link', text: 'Free 7-day trial, no card needed. Sign up with this WhatsApp number as your phone so updates reach you here.', url: `${CC_SITE}/signup?next=/papers`, label: 'Start free trial' });
   await ccButtons(lead.phone, 'Would you like us to set up your first paper with you?', [['lead:human', '📞 Yes, help me'], ['lead:demo', '🧭 Career test']]);
 }
 
@@ -479,7 +479,7 @@ async function schoolPrices(lead) {
     '   ₹249 each for 100+ students, ₹199 each for 300+',
     '• Premium ₹999: Standard plus a 1:1 counselling session',
     '',
-    'Question papers and OMR are part of ClassCoach plans, from ₹499 for 2 months (free 1-month trial).',
+    'Question papers and OMR are part of ClassCoach plans, from ₹499 for 2 months (free 7-day trial).',
   ].join('\n'), [['lead:pilot', '🎁 10 free reports'], ['lead:human', '📞 Talk to us']]);
 }
 

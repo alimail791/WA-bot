@@ -5,6 +5,8 @@
 //            tapping "Verify my number" (or sending VERIFY) marks the phone verified on classcoach.in
 //   miss     5–30 days since their last visit (once per absence)
 //   refer    active in the last 3 days and signed up 7+ days ago (at most once a month)
+//   trial    free trial (7 days; 4 days for institutes) ends in 2 days / tomorrow, India calendar
+//            days (once each); template cc_trial_ending from src/trialTemplates.js
 // At most one journey message per teacher per day. Inside WhatsApp's 24-hour window it's a free
 // message with a button; outside it, the approved template in TEMPLATE_CC_<STAGE> (see README).
 // No template set → that stage waits. STOP opts a teacher out of all of them.
@@ -13,6 +15,7 @@ import { send, isOwnNumber } from './providers/index.js';
 import { within24h } from './engine.js';
 import * as cc from './classcoachBridge.js';
 import { DAY } from './util.js';
+import { istDaysLeft, whenText, trialTemplate } from './trialTemplates.js';
 
 const SITE = () => (process.env.CLASSCOACH_SITE_URL || 'https://www.classcoach.in').replace(/\/$/, '');
 const HOUR = 60 * 60 * 1000;
@@ -31,6 +34,13 @@ export function stageFor(t, now = Date.now()) {
   const lastSeen = ms(t.lastActiveAt) || created;
   const idle = now - lastSeen;
   const out = [];
+  // Trial ending first: it matters most and only has two days to go out.
+  const exp = ms(t.planExpiresAt);
+  const onTrial = (t.plan === 'trial' && t.kind === 'teacher') || (t.plan === 'inst_trial' && t.kind === 'institute_owner');
+  if (onTrial && exp && exp > now && !t.hasPurchased) {
+    const left = istDaysLeft(exp, now);
+    if (left === 1 || left === 2) out.push({ stage: 'trial', key: `trial:${istDay(exp)}:d${left}`, left });
+  }
   if (age < 3 * DAY) out.push({ stage: 'welcome', key: 'welcome' });
   if (age >= 20 * HOUR && age < 14 * DAY && (!t.phoneVerified || !t.emailVerified)) out.push({ stage: 'verify', key: 'verify' });
   if (idle >= 5 * DAY && idle < 30 * DAY) out.push({ stage: 'miss', key: `miss:${istDay(lastSeen)}` });
@@ -45,7 +55,7 @@ function rewardLine(t) {
 }
 
 // Free (in-window) message, and the template params in README order.
-export function compose(stage, t, now = Date.now()) {
+export function compose(stage, t, now = Date.now(), left = null) {
   const n = first(t.name);
   const site = SITE();
   switch (stage) {
@@ -68,6 +78,13 @@ export function compose(stage, t, now = Date.now()) {
         url: `${site}/dashboard`, label: 'Open ClassCoach', params: [n, String(days), waiting],
       };
     }
+    case 'trial': {
+      const when = whenText(left ?? 1);
+      return {
+        text: `Hi ${n}, your ClassCoach free trial ends ${when}.\n\nYour classes, tests and student results stay saved. Choose a plan to keep making AI tests and adding students${t.kind === 'teacher' ? ' (from ₹499 for 2 months)' : ''}.`,
+        url: `${site}/upgrade`, label: 'See plans', params: [n, when],
+      };
+    }
     case 'refer': return {
       text: `Hi ${n}, enjoying ClassCoach? 🙌\n\nShare it with other teachers and institutes.\n${rewardLine(t)}\n\nYour invite link:\n${t.referralUrl}\n\nReply STOP to stop these messages.`,
       url: t.referralUrl, label: 'Copy my invite link', params: [n, rewardLine(t), t.referralUrl],
@@ -78,19 +95,23 @@ export function compose(stage, t, now = Date.now()) {
 
 // Cost control: "miss" and "refer" are marketing, so they go only as free in-window messages
 // (CC_PAID_STAGES=welcome,verify by default; add miss,refer to pay for them again).
-// Paid templates are also capped per day (CC_JOURNEY_DAILY_TEMPLATES, default 10).
+// Paid templates are also capped per day (CC_JOURNEY_DAILY_TEMPLATES, default 10). The trial-ending
+// template is outside both limits.
 const PAID_STAGES = () => String(process.env.CC_PAID_STAGES || 'welcome,verify').split(',').map((s) => s.trim());
 const DAILY_TEMPLATES = () => Math.max(0, Number(process.env.CC_JOURNEY_DAILY_TEMPLATES ?? 10) || 0);
 
 async function sendStage(phone, stage, m, u, budget) {
-  const tpl = process.env[TEMPLATE_ENV[stage]];
+  const tpl = stage === 'trial' ? await trialTemplate('classcoach') : process.env[TEMPLATE_ENV[stage]];
   if (u && within24h(u)) {
     if (stage === 'verify') return send('classcoach', phone, { type: 'buttons', text: m.text, buttons: [m.button] });
     return send('classcoach', phone, { type: 'link', text: m.text, url: m.url, label: m.label });
   }
   if (!tpl) return null; // no approved template yet: try again next run
-  if (!PAID_STAGES().includes(stage) || budget.left <= 0) return null; // free-window only, or today's paid budget used
-  budget.left--;
+  // Trial-ending reminders always go (few a day, and they're what turns a trial into a sale).
+  if (stage !== 'trial') {
+    if (!PAID_STAGES().includes(stage) || budget.left <= 0) return null; // free-window only, or today's paid budget used
+    budget.left--;
+  }
   return send('classcoach', phone, { type: 'template', name: tpl, params: m.params, ...(stage === 'verify' ? { buttons: ['cc:verify'] } : {}), direct: true });
 }
 
@@ -110,11 +131,11 @@ export async function classcoachJourney(now = Date.now()) {
     if (await db.kv.findOne({ key: `cc-journey-day:${t.id}:${today}` })) continue;
     const u = await db.users.findOne({ product: 'classcoach', phone });
     if (u?.optedOut) continue;
-    for (const { stage, key } of stages) {
+    for (const { stage, key, left } of stages) {
       const doneKey = `cc-journey:${t.id}:${key}`;
       if (await db.kv.findOne({ key: doneKey })) continue;
       if (stage === 'verify' && t.phoneVerified && t.emailVerified) continue;
-      const m = compose(stage, t, now);
+      const m = compose(stage, t, now, left);
       let res;
       try { res = await sendStage(phone, stage, m, u, budget); } catch (e) { res = { ok: false, status: 'error', body: e.message }; }
       if (res === null) { skipped++; continue; } // template not configured: try the next stage

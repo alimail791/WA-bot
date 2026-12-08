@@ -89,9 +89,9 @@ async function referralReward(userId) {
   await q(`UPDATE referrals SET "rewardGranted" = true WHERE id = $1`, [ref.id]);
 }
 
-// ---- 30-day trial journey (see yneetJourney.js) ----
+// ---- free trial journey (see yneetJourney.js) ----
 
-/** Students on the free 30-day trial who started within the last 34 days. */
+/** Students on the free trial (7 days from Dec 2026, 30 before; plan key TRIAL_30D) who started within the last 34 days. */
 export async function trialCandidates() {
   if (impl) return impl.trialCandidates ? impl.trialCandidates() : [];
   if (!enabled()) return [];

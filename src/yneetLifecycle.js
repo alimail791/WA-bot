@@ -29,7 +29,7 @@ export function compose(kind, c) {
     case 'welcome': return {
       text: junior
         ? `Hi ${n}, welcome to YNeet! 🎉\n\nYNeet is free for Class 6–8: daily science puzzles, a short daily quiz from your syllabus and 3-minute concept videos.\n\nAny doubt, just reply here.`
-        : `Hi ${n}, welcome to YNeet! 🎉\n\nYour 30 days of full access are on, free. Best way to start: take one 20-minute chapter test today and see your weak chapters.\n\nAny doubt about NEET or the app, just reply here.`,
+        : `Hi ${n}, welcome to YNeet! 🎉\n\nYour 7 days of full access are on, free. Best way to start: take one 20-minute chapter test today and see your weak chapters.\n\nAny doubt about NEET or the app, just reply here.`,
       url: APP(), label: 'Open YNeet', params: [n],
     };
     case 'verify': return {

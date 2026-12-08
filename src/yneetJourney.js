@@ -1,30 +1,39 @@
-// YNeet 30-day free trial → paid plan. Once a day (11:15 AM IST) each trial student gets at most one
-// message for the stage they are in, built from their real activity in app.yneet.in:
-//   d3   day 3–5, only if they haven't practised or taken a test yet
-//   d7   day 7–9   week-1 summary + weakest chapter
-//   d20  day 20–22 10 days left, mock score so far
-//   d27  day 27–29 trial ends in 3 days, plan prices
+// YNeet free trial → paid plan. Once a day (11:15 AM IST) each trial student gets at most one
+// message for the stage they are in, built from their real activity in app.yneet.in.
+// The trial is 7 days from Dec 2026 (14 for referred friends); older 30-day trials still run out
+// with their own dates, so the 30-day stages stay for trials 20+ days long.
+//   d3   day 2–4 (day 3–5 on a 30-day trial), only if they haven't practised or taken a test yet
+//   d7   day 7–9   week-1 summary + weakest chapter          (trials of 20+ days only)
+//   d20  day 20–22 10 days left, mock score so far           (trials of 20+ days only)
+//   d2   trial ends in 2 days (India calendar days), what they did + plans
+//   d1   trial ends tomorrow
 //   ended  0–3 days after the trial ended without a plan
-// Inside WhatsApp's 24-hour window it's a free message with a button; outside it, the approved
-// template named in TEMPLATE_YNEET_TRIAL_<STAGE> (see README). No template set → nothing is sent.
+// Inside WhatsApp's 24-hour window it's a free message with a button; outside it, an approved
+// template: TEMPLATE_YNEET_TRIAL_<STAGE> (see README), and for d2/d1 the yneet_trial_ending
+// template (src/trialTemplates.js, submitted to Meta automatically). No template → nothing is sent.
 // Each stage goes out once per student (kv key yneet-trial:<userId>:<stage>).
 import { db } from './store.js';
 import { send } from './providers/index.js';
 import { within24h } from './engine.js';
 import * as yneet from './yneetBridge.js';
 import { DAY } from './util.js';
+import { istDaysLeft, whenText, trialTemplate } from './trialTemplates.js';
 
 const APP = () => process.env.YNEET_APP_URL || 'https://app.yneet.in';
 const JUNIOR = ['6th', '7th', '8th'];
 
 export function stageFor(c, now = Date.now()) {
-  const day = Math.floor((now - new Date(c.startDate).getTime()) / DAY);
+  const start = new Date(c.startDate).getTime();
+  const day = Math.floor((now - start) / DAY);
   const end = c.endDate ? new Date(c.endDate).getTime() : null;
   if (end && now >= end) return now - end < 3 * DAY ? 'ended' : null;
-  if (day >= 27 && day <= 29) return 'd27';
-  if (day >= 20 && day <= 22) return 'd20';
-  if (day >= 7 && day <= 9) return 'd7';
-  if (day >= 3 && day <= 5) return 'd3';
+  const left = end ? istDaysLeft(end, now) : null;
+  if (left === 1) return 'd1';
+  if (left === 2) return 'd2';
+  const long = end && end - start >= 20 * DAY; // a 30-day trial from before Dec 2026
+  if (long && day >= 20 && day <= 22) return 'd20';
+  if (long && day >= 7 && day <= 9) return 'd7';
+  if (long ? day >= 3 && day <= 5 : day >= 2 && day <= 4) return 'd3';
   return null;
 }
 
@@ -32,7 +41,7 @@ const first = (name) => String(name || '').trim().split(/\s+/)[0] || 'there';
 const waPhone = (p) => { const d = String(p || '').replace(/\D/g, '').slice(-10); return d.length === 10 ? '91' + d : null; };
 
 // Text for the free (in-window) message, and params for the template (same order as the README).
-export function compose(stage, name, s) {
+export function compose(stage, name, s, left = null) {
   const n = first(name);
   const pricing = `${APP()}/pricing`;
   switch (stage) {
@@ -55,10 +64,14 @@ export function compose(stage, name, s) {
         url: `${APP()}/mock`, label: 'Start a full mock', params: [n, score],
       };
     }
-    case 'd27': return {
-      text: `${n}, your YNeet free trial ends in 3 days.\n\nThis month: ${s.activeDays} days studied, ${s.tests} tests.\n\nKeep going:\n• ₹399 for 1 month (Class 11–12)\n• or choose your months\n• ₹3,199 for a full year\n\nYour mistakes, notes and streak stay saved.`,
-      url: pricing, label: 'See plans', params: [n, String(s.activeDays), String(s.tests)],
-    };
+    case 'd2':
+    case 'd1': {
+      const when = whenText(left ?? (stage === 'd1' ? 1 : 2));
+      return {
+        text: `${n}, your YNeet free trial ends ${when}.\n\nIn your trial: ${s.activeDays} days studied, ${s.tests} tests.\n\nKeep going:\n• ₹399 for 1 month (Class 11–12)\n• or choose your months\n• ₹3,199 for a full year\n\nYour mistakes, notes and streak stay saved.`,
+        url: pricing, label: 'See plans', params: [n, when, String(s.activeDays), String(s.tests)],
+      };
+    }
     case 'ended': return {
       text: `${n}, your YNeet free trial has ended.\n\nYour tests, mistake notebook and streak are saved. Pick a plan to carry on from where you stopped.`,
       url: pricing, label: 'Continue YNeet', params: [n],
@@ -83,8 +96,11 @@ export async function yneetTrialJourney(now = Date.now()) {
     if (stage === 'd3' && (s.solved > 0 || s.tests > 0)) { await db.kv.insertOne({ key, at: new Date(now), skipped: 'active' }); continue; }
     const u = await db.users.findOne({ product: 'yneet', phone });
     if (u?.optedOut) { await db.kv.insertOne({ key, at: new Date(now), skipped: 'opted-out' }); continue; }
-    const m = compose(stage, c.name, s);
-    const tpl = process.env[`TEMPLATE_YNEET_TRIAL_${stage.toUpperCase()}`];
+    const left = c.endDate ? istDaysLeft(c.endDate, now) : null;
+    const m = compose(stage, c.name, s, left);
+    const tpl = stage === 'd2' || stage === 'd1'
+      ? await trialTemplate('yneet')
+      : process.env[`TEMPLATE_YNEET_TRIAL_${stage.toUpperCase()}`];
     let res;
     try {
       if (u && within24h(u)) res = await send('yneet', phone, { type: 'link', text: m.text, url: m.url, label: m.label });

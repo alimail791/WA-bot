@@ -1,6 +1,6 @@
 // YNeet on WhatsApp — the NEET question bank shared with app.yneet.in, with the same plans and prices.
 // Free: daily 3-question quiz, quick chapter practice in chat, 1 full NEET mock, 1 chapter test a day.
-// Free 30-day trial once, then monthly by class (1 to 12 months at a time, each to month-end): unlimited NEET-pattern mocks, chapter tests,
+// Free 7-day trial once, then monthly by class (1 to 12 months at a time, each to month-end): unlimited NEET-pattern mocks, chapter tests,
 // PYQ papers, full analysis with estimated rank. Web subscribers on app.yneet.in are recognised by phone.
 // Habit and growth: streaks, mistake revision, weekly leaderboard, parent reports, referrals.
 import { db } from '../store.js';
@@ -168,7 +168,7 @@ async function moreMenu(ctx) {
       { id: 'y:mist', title: '📌 Revise mistakes', description: `${(u.mistakes || []).length} questions you got wrong` },
       { id: 'y:report', title: '📈 My progress', description: 'Scores and weak chapters' },
       { id: 'y:board', title: '🏆 Leaderboard', description: 'This week\'s top mock scores' },
-      { id: 'y:plans', title: '💎 Plans & prices', description: `${u.trialUsed ? '' : '30 days free · '}Then ${rupees(monthlyPrice(ctx.cfg, u.classLevel))}/month` },
+      { id: 'y:plans', title: '💎 Plans & prices', description: `${u.trialUsed ? '' : '7 days free · '}Then ${rupees(monthlyPrice(ctx.cfg, u.classLevel))}/month` },
       { id: 'y:refer', title: '👥 Invite friends', description: 'Free tests and a free month' },
       { id: 'y:parent', title: '👪 Parent report', description: 'Weekly progress to your parent' },
       { id: 'y:remind', title: '⏰ Daily 7 PM quiz', description: 'Keep your streak going' },
@@ -357,7 +357,7 @@ async function startScoreCheck(ctx) {
   const acc = await access(ctx);
   if (ctx.user.scoreCheckUsed && !acc.ok) {
     return ctx.buttons(`You've already taken your free score check${ctx.user.lastScore ? ` (${ctx.user.lastScore.score}/720)` : ''}.\nNext step: a full 180-question NEET mock, or unlock unlimited tests.`, [
-      ['y:mock', ctx.user.freeMockUsed ? '🧪 NEET mock' : '🧪 Free NEET mock'], ['y:buy:trial30d', '🎁 30 days free'], ['y:call', '📞 Talk to us'],
+      ['y:mock', ctx.user.freeMockUsed ? '🧪 NEET mock' : '🧪 Free NEET mock'], ['y:buy:trial30d', '🎁 7 days free'], ['y:call', '📞 Talk to us'],
     ]);
   }
   const sc = ctx.cfg.scoreCheck;
@@ -394,8 +394,8 @@ async function scoreCheckResult(ctx, a, { net, max, wrongAnswers, acc }) {
 
   // The offer, tied to the result they just saw
   const gain = score < 360 ? 'Your weakest chapters are where the quickest marks are. Fix them first.' : 'At your level, small mistakes in a few chapters decide your rank. Fix those first.';
-  await ctx.buttons(`${gain}\n\n🎁 Free for 30 days: chapter tests on ${weak[0] || 'your weak chapters'}${weak[1] ? `, ${weak[1]}` : ''} and more, unlimited full NEET mocks, PYQ papers and rank tracking.`, [
-    ['y:buy:trial30d', '🎁 30 days free'], ['y:call', '📞 Talk to a mentor'], ['y:plans', 'All plans'],
+  await ctx.buttons(`${gain}\n\n🎁 Free for 7 days: chapter tests on ${weak[0] || 'your weak chapters'}${weak[1] ? `, ${weak[1]}` : ''} and more, unlimited full NEET mocks, PYQ papers and rank tracking.`, [
+    ['y:buy:trial30d', '🎁 7 days free'], ['y:call', '📞 Talk to a mentor'], ['y:plans', 'All plans'],
   ]);
 
   // Hand the warm lead to a person while it's hot
@@ -430,7 +430,7 @@ export async function onAttempt(ctx, a) {
     }
     if (a.weak?.[0]) lines.push(`Weakest chapter: ${a.weak[0]}`);
     await ctx.say(lines.join('\n'));
-    return ctx.buttons(`🔓 Unlock your estimated NEET rank, chapter-wise revision list and unlimited mocks: free for 30 days.`, [['y:buy:trial30d', '🎁 30 days free'], ['y:plans', 'All plans'], ['y:mist', '📌 Revise mistakes']]);
+    return ctx.buttons(`🔓 Unlock your estimated NEET rank, chapter-wise revision list and unlimited mocks: free for 7 days.`, [['y:buy:trial30d', '🎁 7 days free'], ['y:plans', 'All plans'], ['y:mist', '📌 Revise mistakes']]);
   }
 
   // Chapter and PYQ tests
@@ -463,7 +463,7 @@ async function showPlans(ctx) {
   if (f) await ctx.say(`⏳ ${f}`);
 }
 
-// Free 30-day trial: once per student, on WhatsApp and (if linked) app.yneet.in.
+// Free 7-day trial: once per student, on WhatsApp and (if linked) app.yneet.in.
 async function startTrial(ctx) {
   const u = ctx.user;
   const acc = await access(ctx);

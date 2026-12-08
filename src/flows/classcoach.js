@@ -1,5 +1,5 @@
 // ClassCoach: tutor-first flow. Tutors run their class from WhatsApp; students join with "JOIN CODE".
-// Same plans and rules as classcoach.in: 1-month free trial (10 students), Starter/Growth/Pro for 2 months
+// Same plans and rules as classcoach.in: 7-day free trial (10 students), Starter/Growth/Pro for 2 months
 // or a year, NEET/JEE track monthly or yearly. When a plan ends, existing students stay but no new ones can join.
 // Funnel: Hi → trial → quiz from a topic (or the 3,600-question NEET bank) in seconds → one link for the
 //         class group → auto-graded results in chat → upgrade when the class fills up or the trial ends.
@@ -128,7 +128,7 @@ async function tutorMenu(ctx) {
   if (ctx.isNew) {
     lines.push(`Welcome to ClassCoach${name ? ', ' + name : ''}! 👋`, 'Make a quiz in seconds, send one link to your class group, and get every student\'s marks here. No app needed.');
     if (u.ccLinked) lines.push('', `🔗 Linked to your classcoach.in account (${u.ccLinked.email}). Your plan works here too.`);
-    else lines.push('', `🎁 Your 1-month free trial is on: up to ${ctx.cfg.trialStudents} students, reminders and the 3,600-question NEET bank.`, ccWeb.enabled() ? 'Already on classcoach.in? Use this WhatsApp number as the phone in your classcoach.in Settings and your plan links automatically.' : '');
+    else lines.push('', `🎁 Your 7-day free trial is on: up to ${ctx.cfg.trialStudents} students, reminders and the 3,600-question NEET bank.`, ccWeb.enabled() ? 'Already on classcoach.in? Use this WhatsApp number as the phone in your classcoach.in Settings and your plan links automatically.' : '');
   } else {
     lines.push(`Hi${name ? ' ' + name : ''}! 👋`);
     if (u.ccLinked) lines.push(`🔗 Linked to your classcoach.in account (${u.ccLinked.email})`);
@@ -416,7 +416,7 @@ async function joinWithInvite(ctx, code) {
   const inviter = await db.users.findOne({ product: 'classcoach', refCode: code, role: 'tutor' });
   if (!inviter || inviter.phone === ctx.phone || u.referredBy || u.firstPlanBought) return;
   await ctx.setUser({ referredBy: inviter.phone });
-  await ctx.say(`🤝 You were invited by a fellow teacher. Enjoy your free 1-month trial!`);
+  await ctx.say(`🤝 You were invited by a fellow teacher. Enjoy your free 7-day trial!`);
 }
 
 async function rewardInviter(ctx) {
@@ -453,7 +453,7 @@ async function refer(ctx) {
   const link = waLink(config.wa.displayNumbers.classcoach, `Hi CREF ${u.refCode}`);
   const bought = await db.users.count({ product: 'classcoach', referredBy: ctx.phone, firstPlanBought: true });
   const toNext = r.needed - (bought % r.needed);
-  await ctx.say(`🎁 Refer & earn\n• Teachers you invite get a free 1-month trial\n• Every ${r.needed} teachers who buy a plan = ${r.rewardMonths} months free for you\n• No limit: ${r.needed * Math.round(12 / r.rewardMonths)} teachers = a full year free\n\nTeachers who bought: ${bought} · ${toNext} more for your next ${r.rewardMonths} free months\n\nForward the message below to teacher friends and groups 👇`);
+  await ctx.say(`🎁 Refer & earn\n• Teachers you invite get a free 7-day trial\n• Every ${r.needed} teachers who buy a plan = ${r.rewardMonths} months free for you\n• No limit: ${r.needed * Math.round(12 / r.rewardMonths)} teachers = a full year free\n\nTeachers who bought: ${bought} · ${toNext} more for your next ${r.rewardMonths} free months\n\nForward the message below to teacher friends and groups 👇`);
   await ctx.say(`I make class quizzes on WhatsApp in seconds with ClassCoach. Students answer from a link, marks come back to me automatically, no app needed. Try it free for a month with my link: ${link || 'message ClassCoach and send CREF ' + u.refCode}`);
 }
 
