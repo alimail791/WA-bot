@@ -119,6 +119,8 @@ export async function connect() {
       d.collection('leads').createIndex({ stage: 1, step: 1, lastSentAt: 1 }),
       d.collection('leads').createIndex({ stage: 1, createdAt: 1 }),
       d.collection('kv').createIndex({ key: 1 }, { unique: true }),
+      // Counters and message ids from src/guard.js carry expireAt; rows without it never expire
+      d.collection('kv').createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }),
       d.collection('events').createIndex({ product: 1, type: 1, at: -1 }),
       d.collection('deskCentres').createIndex({ code: 1 }, { unique: true }),
       d.collection('deskCentres').createIndex({ ownerToken: 1 }),

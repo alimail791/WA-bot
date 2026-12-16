@@ -114,8 +114,8 @@ export async function ccYneetPromo(now = Date.now()) {
     const m = compose(t, now);
     let res;
     try {
-      if (u && within24h(u)) res = await send('classcoach', phone, { type: 'link', text: m.text, url: m.url, label: m.label });
-      else if (approved && now - lastActive(t) <= ACTIVE_DAYS() * DAY) res = await send('classcoach', phone, { type: 'template', name: TEMPLATE.name, params: m.params, direct: true });
+      if (u && within24h(u)) res = await send('classcoach', phone, { type: 'link', text: m.text, url: m.url, label: m.label, promo: now });
+      else if (approved && now - lastActive(t) <= ACTIVE_DAYS() * DAY) res = await send('classcoach', phone, { type: 'template', name: TEMPLATE.name, params: m.params, direct: true, promo: now });
       else { skipped++; continue; }
     } catch (e) { res = { ok: false, status: 'error', body: e.message }; }
     if (res && res.ok === false) { console.warn('[cc-yneet-promo] send failed', phone, res.status, String(res.body || '').slice(0, 200)); skipped++; continue; }

@@ -23,6 +23,7 @@ import { seed } from './seed.js';
 import * as otp from './otp.js';
 import { mountAdminAuth, needAdmin, adminHome } from './adminAuth.js';
 import * as desk from './desk.js';
+import * as guard from './guard.js';
 import * as magnets from './magnets.js';
 import { mountDesk } from './deskPages.js';
 
@@ -67,7 +68,10 @@ export function createApp() {
   app.get('/terms', (_req, res) => res.send(legal('Terms of Service', `
 <p>By using our WhatsApp assistant and websites you agree to use them for lawful study and teaching purposes. Test content belongs to ${config.wa.businessName} or the TestMandi seller who created it and may not be copied or resold. Purchases unlock digital access immediately and are non-refundable except where required by law or where access could not be delivered. Prices and plans are shown before payment. We may update these terms; the latest version is always on this page.</p>`)));
 
-  app.get('/health', (_req, res) => res.json({ ok: true, provider: config.provider, store: config.store }));
+  app.get('/health', async (_req, res) => {
+    const f = await guard.failureStatus().catch(() => null);
+    res.json({ ok: true, provider: config.provider, store: config.store, sendFailures2h: f ? f.n : null, sendAlert: !!f?.alert });
+  });
   // Numbers that replied STOP, for the Raise Academy backend, which also sends YNeet
   // WhatsApp messages from this number (parent alerts, tips). Header x-optout-key = OPTOUT_SHARE_KEY.
   app.get('/internal/optouts', async (req, res) => {
@@ -128,7 +132,6 @@ export function createApp() {
     res.sendStatus(403);
   });
 
-  const seen = new Map(); // message id -> time, to ignore WhatsApp retries
   app.post('/webhooks/whatsapp', async (req, res) => {
     if (config.wa.appSecret) {
       const sig = String(req.get('x-hub-signature-256') || '').replace('sha256=', '');
@@ -145,8 +148,7 @@ export function createApp() {
     // and never passed to the product flows below. It has its own switch on /desk/admin.
     const deskId = config.wa.deskNumberId;
     for (const ev of deskId ? events.filter((e) => e.phoneNumberId === deskId) : []) {
-      if (ev.id && seen.has(ev.id)) continue;
-      if (ev.id) seen.set(ev.id, Date.now());
+      if (!(await guard.firstTime(ev.id))) continue; // WhatsApp retry
       desk.handleInbound(ev).catch((e) => console.error('[desk]', e));
     }
     // Taps on the free-guide follow-ups (mag:yes / mag:no / mag:stop): recorded even when bot replies are off
@@ -155,7 +157,7 @@ export function createApp() {
       if (deskId && ev.phoneNumberId === deskId) continue;
       if (!String(ev.replyId || '').startsWith('mag:')) continue;
       magnetTaps.add(ev);
-      if (ev.id) seen.set(ev.id, Date.now());
+      if (!(await guard.firstTime(ev.id))) continue; // WhatsApp retry
       magnets.intercept(ev).catch((e) => console.error('[magnets]', e));
     }
     // Our own other bots (EDeal 9003264537, EMart 6383087827) must never get auto-replies,
@@ -168,9 +170,7 @@ export function createApp() {
       if (deskId && ev.phoneNumberId === deskId) continue;
       if (magnetTaps.has(ev)) continue;
       if (botNumbers.includes(String(ev.from || '').replace(/\D/g, ''))) continue;
-      if (ev.id && seen.has(ev.id)) continue;
-      if (ev.id) seen.set(ev.id, Date.now());
-      if (seen.size > 5000) for (const [k, t] of seen) if (Date.now() - t > 3600e3) seen.delete(k);
+      if (!(await guard.firstTime(ev.id))) continue; // WhatsApp retry (remembered across redeploys)
       try {
         // IQAC One: accreditation evidence from registered college faculty goes there, not to the sales flows
         const iqacReply = (text) => send(productForNumber(ev.phoneNumberId) || 'classcoach', ev.from, { type: 'text', text });
@@ -401,7 +401,8 @@ ${ranges.map(([, label], i) => `<section><h2><span>${label}</span><span>${inr(to
   app.get('/admin', keyed, async (req, res) => {
     const r = await db.kv.findOne({ key: 'botReplies' }).catch(() => null);
     const off = (r ? r.value : process.env.BOT_REPLIES) === 'off';
-    res.send(adminHome(String(req.query.msg || '').slice(0, 300), off));
+    const fails = await guard.failureStatus().catch(() => null);
+    res.send(adminHome(String(req.query.msg || '').slice(0, 300), off, fails));
   });
   // Silence the bot for one number (staff, family, personal chats): /admin home form
   app.post('/admin/quiet', keyed, async (req, res) => {
@@ -524,6 +525,12 @@ async function productOnSharedNumber(ev) {
   if (/\b[TS]REF\s/.test(upper)) return 'testmandi';
   if (/^JOIN\s/.test(upper) || /\bCREF\s/.test(upper)) return 'classcoach';
   if (/\bREF\s/.test(upper)) return 'yneet';
+  // STOP from someone who never picked a product (e.g. a parent getting the Sunday report):
+  // record the opt-out on YNeet instead of answering with the product menu.
+  if (upper === 'STOP' || upper === 'UNSUBSCRIBE') {
+    const s0 = await db.sessions.findOne({ product: '_shared', phone: ev.from });
+    if (!s0?.pick) return 'yneet';
+  }
   // Website buttons and ads send "Hi YNeet", "Hi TestMandi" or "Hi ClassCoach": go straight there and remember it
   const kw = /\bTEST\s?MANDI\b/.test(upper) ? 'testmandi'
     : /\b(CLASS\s?COACH|TEACHER|TUTOR)\b/.test(upper) ? 'classcoach'

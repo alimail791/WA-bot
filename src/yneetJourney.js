@@ -101,10 +101,11 @@ export async function yneetTrialJourney(now = Date.now()) {
     const tpl = stage === 'd2' || stage === 'd1'
       ? await trialTemplate('yneet')
       : process.env[`TEMPLATE_YNEET_TRIAL_${stage.toUpperCase()}`];
+    const promo = (stage !== 'd2' && stage !== 'd1') && now; // trial-ending reminders are never capped
     let res;
     try {
-      if (u && within24h(u)) res = await send('yneet', phone, { type: 'link', text: m.text, url: m.url, label: m.label });
-      else if (tpl) res = await send('yneet', phone, { type: 'template', name: tpl, params: m.params, direct: true });
+      if (u && within24h(u)) res = await send('yneet', phone, { type: 'link', text: m.text, url: m.url, label: m.label, promo });
+      else if (tpl) res = await send('yneet', phone, { type: 'template', name: tpl, params: m.params, direct: true, promo });
       else { skipped++; continue; } // no template yet: try again tomorrow while the stage window is open
     } catch (e) { res = { ok: false, status: 'error', body: e.message }; }
     if (res && res.ok === false) { console.warn('[yneet-trial] send failed', stage, phone, res.status, String(res.body || '').slice(0, 200)); skipped++; continue; }

@@ -6,6 +6,7 @@ import { send } from './providers/index.js';
 import { within24h } from './engine.js';
 import { rupees } from './products.js';
 import { istDate, DAY, HOUR } from './util.js';
+import { trialTemplate } from './trialTemplates.js';
 
 const T = (name) => process.env[name] || '';
 
@@ -69,6 +70,7 @@ export async function scoreCheckFollowup(now = Date.now()) {
       type: 'buttons',
       text: `Your score check said ${score}/720. The quickest marks are in ${first}.\n\nStart your free 7-day trial and take a chapter test on it today, see every explanation, and re-check your score with a full mock this week.`,
       buttons: [{ id: 'y:buy:trial30d', title: '🎁 7 days free' }, { id: 'y:call', title: '📞 Talk to a mentor' }],
+      promo: now,
     });
     sent++;
   }
@@ -94,18 +96,22 @@ export async function dailyQuizReminder() {
   return { free, tmpl };
 }
 
-// 3) YNeet weekly parent report (Sunday 6 PM). Needs an approved template because parents don't message first.
+// 3) YNeet weekly parent report (Sunday 6 PM). Needs an approved template because parents don't message first:
+// yneet_parent_report from src/trialTemplates.js (or your own name in TEMPLATE_PARENT_REPORT).
+// Skipped when the student or the parent has sent STOP.
 export async function weeklyParentReports() {
-  if (!T('TEMPLATE_PARENT_REPORT')) return 0;
+  const tpl = await trialTemplate('parent');
+  if (!tpl) return 0;
   const users = await db.users.find({ product: 'yneet', parentPhone: { $exists: true }, optedOut: { $ne: true } });
   let n = 0;
   for (const u of users) {
+    if (await db.users.findOne({ phone: u.parentPhone, optedOut: true })) continue; // the parent said STOP
     const since = new Date(Date.now() - 7 * DAY);
     const mocks = await db.attempts.find({ product: 'yneet', phone: u.phone, at: { $gte: since } });
     const quizzes = await db.events.count({ product: 'yneet', phone: u.phone, type: 'quiz_done', at: { $gte: since } });
     const best = mocks.reduce((m, a) => Math.max(m, a.score720 || 0), 0);
     const weak = [...new Set(mocks.flatMap((a) => a.weak || []))].slice(0, 2).join(', ') || '-';
-    await send('yneet', u.parentPhone, { type: 'template', name: T('TEMPLATE_PARENT_REPORT'), params: [u.name || 'Your child', String(quizzes), String(mocks.length), best ? `${best}/720` : '-', weak] });
+    await send('yneet', u.parentPhone, { type: 'template', direct: true, name: tpl, params: [u.name || 'Your child', String(quizzes), String(mocks.length), best ? `${best}/720` : '-', weak] });
     n++;
   }
   return n;
@@ -114,7 +120,7 @@ export async function weeklyParentReports() {
 // 4) ClassCoach trial ending in 2 days
 export async function trialEndingReminders() {
   const from = new Date(Date.now() + 1 * DAY), to = new Date(Date.now() + 2 * DAY);
-  const tutors = await db.users.find({ product: 'classcoach', role: 'tutor', trialEndsAt: { $gte: from, $lte: to }, trialReminded: { $ne: true } });
+  const tutors = await db.users.find({ product: 'classcoach', role: 'tutor', trialEndsAt: { $gte: from, $lte: to }, trialReminded: { $ne: true }, optedOut: { $ne: true } });
   for (const u of tutors) {
     if (u.plan?.until && new Date(u.plan.until) > new Date()) continue;
     await db.users.updateOne({ _id: u._id }, { $set: { trialReminded: true } });

@@ -102,9 +102,10 @@ const DAILY_TEMPLATES = () => Math.max(0, Number(process.env.CC_JOURNEY_DAILY_TE
 
 async function sendStage(phone, stage, m, u, budget) {
   const tpl = stage === 'trial' ? await trialTemplate('classcoach') : process.env[TEMPLATE_ENV[stage]];
+  const promo = stage === 'miss' || stage === 'refer'; // counts towards the per-person daily cap
   if (u && within24h(u)) {
     if (stage === 'verify') return send('classcoach', phone, { type: 'buttons', text: m.text, buttons: [m.button] });
-    return send('classcoach', phone, { type: 'link', text: m.text, url: m.url, label: m.label });
+    return send('classcoach', phone, { type: 'link', text: m.text, url: m.url, label: m.label, promo });
   }
   if (!tpl) return null; // no approved template yet: try again next run
   // Trial-ending reminders always go (few a day, and they're what turns a trial into a sale).
@@ -112,7 +113,7 @@ async function sendStage(phone, stage, m, u, budget) {
     if (!PAID_STAGES().includes(stage) || budget.left <= 0) return null; // free-window only, or today's paid budget used
     budget.left--;
   }
-  return send('classcoach', phone, { type: 'template', name: tpl, params: m.params, ...(stage === 'verify' ? { buttons: ['cc:verify'] } : {}), direct: true });
+  return send('classcoach', phone, { type: 'template', name: tpl, params: m.params, ...(stage === 'verify' ? { buttons: ['cc:verify'] } : {}), direct: true, promo });
 }
 
 export async function classcoachJourney(now = Date.now()) {

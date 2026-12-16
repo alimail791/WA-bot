@@ -120,15 +120,16 @@ async function deliver(kind, u, phone, now) {
   const botUser = await db.users.findOne({ product: 'testmandi', phone });
   if (botUser?.optedOut) return 'skipped';
   const tpl = process.env[m.tpl || TEMPLATE_ENV[base]];
+  const promo = (base === 'refer' || base === 'missyou') && now; // counts towards the per-person daily cap
   let res;
   try {
     if (botUser && within24h(botUser)) {
       res = m.phoneButton
         ? await send('testmandi', phone, { type: 'buttons', text: m.text, buttons: [{ id: 'tm:phoneok', title: "Yes, it's me" }, { id: 'tm:phoneno', title: 'Not my number' }] })
-        : m.url ? await send('testmandi', phone, { type: 'link', text: m.text, url: m.url, label: m.label })
-          : await send('testmandi', phone, { type: 'text', text: m.text });
+        : m.url ? await send('testmandi', phone, { type: 'link', text: m.text, url: m.url, label: m.label, promo })
+          : await send('testmandi', phone, { type: 'text', text: m.text, promo });
     } else if (tpl) {
-      res = await send('testmandi', phone, { type: 'template', name: tpl, params: m.params, buttons: m.buttons, direct: true });
+      res = await send('testmandi', phone, { type: 'template', name: tpl, params: m.params, buttons: m.buttons, direct: true, promo });
     } else return 'waiting';
   } catch (e) { res = { ok: false, status: 'error', body: e.message }; }
   if (res && res.ok === false) { console.warn('[tm-life] send failed', kind, phone, res.status, String(res.body || '').slice(0, 200)); return 'failed'; }

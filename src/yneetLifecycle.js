@@ -78,10 +78,11 @@ async function deliver(kind, c, phone, now) {
   if (u?.optedOut) return 'opted-out';
   const m = compose(kind, c);
   const tpl = process.env[`TEMPLATE_YNEET_${kind.toUpperCase()}`];
+  const promo = (kind !== 'welcome' && kind !== 'verify') && now; // parent, refer, miss-you count towards the daily cap
   let res;
   try {
-    if (u && within24h(u)) res = await send('yneet', phone, { type: 'link', text: m.text, url: m.url, label: m.label });
-    else if (tpl) res = await send('yneet', phone, { type: 'template', name: tpl, params: m.params, direct: true });
+    if (u && within24h(u)) res = await send('yneet', phone, { type: 'link', text: m.text, url: m.url, label: m.label, promo });
+    else if (tpl) res = await send('yneet', phone, { type: 'template', name: tpl, params: m.params, direct: true, promo });
     else return 'no-template';
   } catch (e) { res = { ok: false, status: 'error', body: e.message }; }
   if (res && res.ok === false) { console.warn('[yneet-life] send failed', kind, phone, res.status, String(res.body || '').slice(0, 200)); return 'failed'; }
