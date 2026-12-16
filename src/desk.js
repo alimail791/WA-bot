@@ -137,6 +137,8 @@ const say = (phone, text) => out(phone, { type: 'text', text });
 // Templates must go straight to Meta on the desk number (not through AiSensy), so `direct`
 const tpl = (phone, name, lang, params, buttons) => out(phone, { type: 'template', name, lang: lang === 'ta' ? 'ta' : 'en', params, ...(buttons ? { buttons } : {}), direct: true });
 
+// Owner links use Raise's own address (DESK_BASE_URL, e.g. https://bot.raiseacademy.in), not the Railway one
+export const deskBase = () => (process.env.DESK_BASE_URL || config.baseUrl).replace(/\/$/, '');
 export const deskLink = (code) => waLink(config.wa.displayNumbers.desk, `Hi ${code}`);
 
 async function repliesOn() {
@@ -396,7 +398,7 @@ export async function weeklyReports(now = Date.now()) {
   const centres = await db.deskCentres.find({ active: true });
   for (const c of centres) {
     const s = await centreStats(c.code, since);
-    const link = `${config.baseUrl}/desk/o/${c.ownerToken}`;
+    const link = `${deskBase()}/desk/o/${c.ownerToken}`;
     // "{{1}}: last 7 days. Enquiries {{2}}, demos booked {{3}}, joined {{4}}, waiting for a decision {{5}}. Details: {{6}}"
     await tpl(normPhone(c.ownerPhone), 'desk_weekly_report', 'en', [c.name, s.enquiries, s.booked, s.joined, s.waiting, link]);
   }
