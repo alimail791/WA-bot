@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { config } from './config.js';
 
-const COLLECTIONS = ['users', 'sessions', 'questions', 'tests', 'attempts', 'orders', 'tokens', 'classes', 'events', 'leads', 'kv'];
+const COLLECTIONS = ['users', 'sessions', 'questions', 'tests', 'attempts', 'orders', 'tokens', 'classes', 'events', 'leads', 'kv', 'deskCentres', 'deskEnquiries'];
 
 function match(doc, filter) {
   return Object.entries(filter).every(([k, cond]) => {
@@ -120,6 +120,11 @@ export async function connect() {
       d.collection('leads').createIndex({ stage: 1, createdAt: 1 }),
       d.collection('kv').createIndex({ key: 1 }, { unique: true }),
       d.collection('events').createIndex({ product: 1, type: 1, at: -1 }),
+      d.collection('deskCentres').createIndex({ code: 1 }, { unique: true }),
+      d.collection('deskCentres').createIndex({ ownerToken: 1 }),
+      d.collection('deskEnquiries').createIndex({ centreCode: 1, phone: 1 }, { unique: true }),
+      d.collection('deskEnquiries').createIndex({ phone: 1, updatedAt: -1 }),
+      d.collection('deskEnquiries').createIndex({ status: 1, demoAt: 1 }),
     ]);
   } else {
     for (const name of COLLECTIONS) db[name] = new MemoryCollection();

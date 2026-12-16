@@ -220,3 +220,20 @@ Teachers schedule live tests on testmandi.in. The bot syncs them every 2 minutes
 ## Lead engine (open /admin/leads?key=ADMIN_KEY)
 Import Excel/CSV contact lists → the bot sends a safe daily campaign (daily cap, 10 AM–7 PM, Mon–Sat) with a template matched to each contact type → button taps open live demos (ClassCoach quiz maker, YNeet practice, TestMandi earnings calculator) → "Talk to us" / HELP hands the chat to a person and alerts the owner → automatic follow-ups after 3 and 7 days, then stops → onboarding nudges after demo/trial/payment.
 Safety: auto-pause on WhatsApp spam/limit errors, quality downgrades, or when Stop taps pass LEAD_MAX_STOP_PCT. Replies typed in the WhatsApp Business app pause the bot for that chat (subscribe the app webhook to `smb_message_echoes`). Owner can send REPORT to the bot for a summary; a summary is also sent at 9 AM.
+
+## Enquiry Desk for coaching centres
+
+A separate number (`WA_PHONE_ID_DESK`) answers parents for many coaching centres. It never uses
+9443424064 and has its own on/off switch on `/desk/admin` (the YNeet switch does not affect it).
+
+- **Parents** tap a centre's link (`wa.me/<desk>?text=Hi%20CODE`), choose Tamil or English, class and course,
+  then read fees, batches and location, book a free demo class, or ask the centre a question.
+- **Owners** get a WhatsApp alert for every booked demo, question and "Yes, I want to join", plus a Monday 9 AM
+  report with a link to their page (`/desk/o/<token>`), where they edit what the desk says and mark parents
+  Attended / Joined / Not joining.
+- **Automatic:** reminder from 6 PM the evening before a demo; follow-ups 1, 3 and 7 days after it (10 AM–7 PM),
+  stopped by Yes, No, STOP, or the owner marking the parent.
+- **Raise admin:** `/desk/admin` adds centres, shows each centre's numbers, the on/off switch, and the
+  template status with a "Submit missing templates to Meta" button (templates in `src/deskTemplates.js`).
+- **Try it:** `npm run dev`, open `/sim`, choose Enquiry Desk and send `Hi DEMO`. Tests: `test/desk.test.js`.
+- Parents' details belong to the centre: they are not copied into Raise CRM or used for Raise marketing.

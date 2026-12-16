@@ -154,5 +154,9 @@ export function startCron() {
   cron.schedule('*/30 * * * *', safe('tm-lifecycle', async () => (await import('./tmLifecycle.js')).tmLifecycle()), tz);
   cron.schedule('17 * * * *', safe('lead-onboarding', async () => (await import('./leads.js')).onboardingTick()), tz);
   cron.schedule('3 9 * * *', safe('lead-summary', async () => (await import('./leads.js')).dailySummary()), tz);
+  // Enquiry Desk (its own number): demo reminders and follow-ups every 15 min, owner reports Monday 9 AM
+  cron.schedule('*/15 * * * *', safe('desk-reminders', async () => (await import('./desk.js')).remindDemos()), tz);
+  cron.schedule('5,35 * * * *', safe('desk-followups', async () => (await import('./desk.js')).followUps()), tz);
+  cron.schedule('0 9 * * 1', safe('desk-weekly', async () => (await import('./desk.js')).weeklyReports()), tz);
   cron.schedule('* * * * *', safe('live-start', async () => (await import('./flows/testmandi.js')).notifyLiveStarts()), tz);
 }

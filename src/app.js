@@ -22,6 +22,8 @@ import { hmac, safeEqual, maskPhone, waLink, sign, verify } from './util.js';
 import { seed } from './seed.js';
 import * as otp from './otp.js';
 import { mountAdminAuth, needAdmin, adminHome } from './adminAuth.js';
+import * as desk from './desk.js';
+import { mountDesk } from './deskPages.js';
 
 function productForNumber(phoneNumberId) {
   const hit = Object.entries(config.wa.numbers).find(([, id]) => id && id === phoneNumberId);
@@ -38,6 +40,7 @@ export function createApp() {
   app.use(express.json({ limit: '8mb', verify: (req, _res, buf) => { req.rawBody = buf.toString('utf8'); } }));
   app.use(express.urlencoded({ extended: false, limit: '2mb' }));
   mountAdminAuth(app); // /admin/login, /admin home, top bar on admin pages
+  mountDesk(app); // Enquiry Desk: /desk/admin and owner pages /desk/o/<token>
 
   // Public legal pages for the Meta app settings (Privacy Policy URL, User data deletion URL)
   const legal = (title, body) => shell(title, `<h1>${title}</h1><p class="muted">${config.wa.businessName} (YNeet, TestMandi, ClassCoach) · Last updated 10 October 2026</p>${body}`);
@@ -125,13 +128,23 @@ export function createApp() {
     for (const st of extras.statuses) leads.onStatus(st).catch((e) => console.error('[leads] status', e.message));
     for (const e of extras.echoes) leads.onAppEcho(e.to).catch((err) => console.error('[leads] echo', err.message));
     for (const q of extras.quality) leads.onQualityUpdate(q).catch((e) => console.error('[leads] quality', e.message));
+    const events = parseWebhook(req.body);
+    // Enquiry Desk number: handled on its own, before (and regardless of) the YNeet bot's on/off switch,
+    // and never passed to the product flows below. It has its own switch on /desk/admin.
+    const deskId = config.wa.deskNumberId;
+    for (const ev of deskId ? events.filter((e) => e.phoneNumberId === deskId) : []) {
+      if (ev.id && seen.has(ev.id)) continue;
+      if (ev.id) seen.set(ev.id, Date.now());
+      desk.handleInbound(ev).catch((e) => console.error('[desk]', e));
+    }
     // Our own other bots (EDeal 9003264537, EMart 6383087827) must never get auto-replies,
     // or two bots answer each other in a loop. Messages typed by hand in the app still go out.
     const botNumbers = String(process.env.IGNORE_PHONES || '9003264537,6383087827').split(',').map((p) => p.replace(/\D/g, '')).filter(Boolean).map((p) => (p.length === 10 ? '91' + p : p));
     // Owner switch on /admin: when replies are off the bot reads nothing and answers nobody
     const replies = await db.kv.findOne({ key: 'botReplies' }).catch(() => null);
     if ((replies ? replies.value : process.env.BOT_REPLIES) === 'off') return;
-    for (const ev of parseWebhook(req.body)) {
+    for (const ev of events) {
+      if (deskId && ev.phoneNumberId === deskId) continue;
       if (botNumbers.includes(String(ev.from || '').replace(/\D/g, ''))) continue;
       if (ev.id && seen.has(ev.id)) continue;
       if (ev.id) seen.set(ev.id, Date.now());
@@ -271,12 +284,13 @@ export function createApp() {
     app.get('/sim', (_req, res) => res.sendFile(new URL('../public/sim.html', import.meta.url).pathname));
     app.post('/dev/send', async (req, res) => {
       const { product, phone, text, replyId, name } = req.body;
+      if (product === 'desk') { await desk.handleInbound({ from: String(phone), text, replyId, name }); return res.json({ ok: true }); }
       if (!productKeys.includes(product)) return res.status(400).json({ error: 'unknown product' });
       await handleInbound({ product, phone: String(phone), text, replyId, name });
       res.json({ ok: true });
     });
     app.get('/dev/messages', (req, res) => res.json(sim.messages(req.query.product, String(req.query.phone), Number(req.query.since || 0))));
-    app.post('/dev/reset', async (_req, res) => { sim.clear(); for (const c of Object.values(db)) await c.deleteMany({}); await seed(); res.json({ ok: true }); });
+    app.post('/dev/reset', async (_req, res) => { sim.clear(); for (const c of Object.values(db)) await c.deleteMany({}); await seed(); await desk.seedDemoCentre(); res.json({ ok: true }); });
   }
 
   // ---- Admin ----------------------------------------------------------

@@ -3,6 +3,7 @@
 import { config } from '../config.js';
 
 function phoneIdFor(product) {
+  if (product === 'desk') return config.wa.deskNumberId; // the desk never sends from the shared number
   return config.wa.numbers[product] || config.wa.sharedNumberId;
 }
 

@@ -26,12 +26,15 @@ export const config = {
     },
     // If you run all three products on ONE number, set this; users pick a product from a menu.
     sharedNumberId: env.WA_PHONE_ID_SHARED || '',
+    // Coaching-centre Enquiry Desk: its own number, never 9443424064 (see src/desk.js)
+    deskNumberId: env.WA_PHONE_ID_DESK || '',
     // Business display numbers (for wa.me share links), digits only with country code.
     // Default: all three products share Raise Academy's verified number.
     displayNumbers: {
       yneet: env.WA_DISPLAY_YNEET || env.WA_DISPLAY_SHARED || '919443424064',
       testmandi: env.WA_DISPLAY_TESTMANDI || env.WA_DISPLAY_SHARED || '919443424064',
       classcoach: env.WA_DISPLAY_CLASSCOACH || env.WA_DISPLAY_SHARED || '919443424064',
+      desk: String(env.WA_DISPLAY_DESK || '').replace(/\D/g, ''),
     },
     businessName: env.WA_BUSINESS_NAME || 'Raise Academy',
     wabaId: env.WA_WABA_ID || '288659347654071', // WhatsApp Business Account ID (for the connection check)

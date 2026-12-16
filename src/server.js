@@ -13,6 +13,7 @@ if (config.store === 'memory' || process.env.SEED_SAMPLE === 'true') {
   const withTests = config.store === 'memory';
   if (await seed({ withTests })) console.log(withTests ? 'Loaded sample questions and tests' : 'Loaded sample questions');
 }
+if (config.store === 'memory') await (await import('./desk.js')).seedDemoCentre(); // "Hi DEMO" in the simulator
 try { await ensureNeetBank(); } catch (e) { console.error('[bank] could not load NEET bank', e); }
 if (process.env.YNEET_DATABASE_URL) {
   yneetBridge.check()
