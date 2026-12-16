@@ -49,6 +49,9 @@ import('./ccYneetPromo.js').then((m) => m.ensureTemplate())
   .catch((e) => console.error('[cc-yneet-promo] template check failed', e.message));
 import('./ccFlyPromo.js').then((m) => m.ensureTemplate())
   .catch((e) => console.error('[cc-fly-promo] template check failed', e.message));
+import('./magnets.js').then((m) => m.ensureMagnetTemplates())
+  .then((st) => console.log('[magnets] follow-up templates', JSON.stringify(st)))
+  .catch((e) => console.error('[magnets] template setup failed:', e.message));
 import('./trialTemplates.js').then((m) => m.ensureTrialTemplates())
   .catch((e) => console.error('[trial-templates] template check failed', e.message));
 if (tmSync.enabled() && config.store === 'mongo') tmSync.startSync(Number(process.env.TESTMANDI_SYNC_MINUTES || 15));

@@ -154,6 +154,8 @@ export function startCron() {
   cron.schedule('*/30 * * * *', safe('tm-lifecycle', async () => (await import('./tmLifecycle.js')).tmLifecycle()), tz);
   cron.schedule('17 * * * *', safe('lead-onboarding', async () => (await import('./leads.js')).onboardingTick()), tz);
   cron.schedule('3 9 * * *', safe('lead-summary', async () => (await import('./leads.js')).dailySummary()), tz);
+  // Free-guide downloads (raiseacademy.in/map, /coach): day 2, 5, 10 follow-ups from the Raise number
+  cron.schedule('20,50 * * * *', safe('magnet-followups', async () => (await import('./magnets.js')).followUpTick()), tz);
   // Enquiry Desk (its own number): demo reminders and follow-ups every 15 min, owner reports Monday 9 AM
   cron.schedule('*/15 * * * *', safe('desk-reminders', async () => (await import('./desk.js')).remindDemos()), tz);
   cron.schedule('5,35 * * * *', safe('desk-followups', async () => (await import('./desk.js')).followUps()), tz);

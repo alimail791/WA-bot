@@ -23,6 +23,7 @@ import { seed } from './seed.js';
 import * as otp from './otp.js';
 import { mountAdminAuth, needAdmin, adminHome } from './adminAuth.js';
 import * as desk from './desk.js';
+import * as magnets from './magnets.js';
 import { mountDesk } from './deskPages.js';
 
 function productForNumber(phoneNumberId) {
@@ -110,6 +111,17 @@ export function createApp() {
     res.json({ template: otp.TEMPLATE, status: await otp.ensureTemplate().catch((e) => 'error: ' + e.message) });
   });
 
+  // ---- Free-guide leads from raiseacademy.in (/map, /coach) --------------
+  // Header x-internal-key = MAGNET_KEY (the same value is set on the raiseacademy.in service).
+  app.post('/internal/magnet-lead', async (req, res) => {
+    const key = process.env.MAGNET_KEY || '';
+    if (!key) return res.status(503).json({ ok: false, error: 'MAGNET_KEY not set' });
+    if (!safeEqual(String(req.get('x-internal-key') || ''), key)) return res.sendStatus(401);
+    try { const l = await magnets.addLead(req.body || {}); res.json({ ok: true, step: l.step, consent: l.consent }); }
+    catch (e) { res.status(400).json({ ok: false, error: e.message }); }
+  });
+  app.get('/admin/magnets', needAdmin, async (_req, res) => res.json({ ...(await magnets.summary()), templates: await magnets.templateStatuses().catch((e) => 'error: ' + e.message) }));
+
   // ---- WhatsApp webhook ----------------------------------------------
   app.get('/webhooks/whatsapp', (req, res) => {
     if (req.query['hub.mode'] === 'subscribe' && req.query['hub.verify_token'] === config.wa.verifyToken) return res.send(req.query['hub.challenge']);
@@ -137,6 +149,15 @@ export function createApp() {
       if (ev.id) seen.set(ev.id, Date.now());
       desk.handleInbound(ev).catch((e) => console.error('[desk]', e));
     }
+    // Taps on the free-guide follow-ups (mag:yes / mag:no / mag:stop): recorded even when bot replies are off
+    const magnetTaps = new Set();
+    for (const ev of events) {
+      if (deskId && ev.phoneNumberId === deskId) continue;
+      if (!String(ev.replyId || '').startsWith('mag:')) continue;
+      magnetTaps.add(ev);
+      if (ev.id) seen.set(ev.id, Date.now());
+      magnets.intercept(ev).catch((e) => console.error('[magnets]', e));
+    }
     // Our own other bots (EDeal 9003264537, EMart 6383087827) must never get auto-replies,
     // or two bots answer each other in a loop. Messages typed by hand in the app still go out.
     const botNumbers = String(process.env.IGNORE_PHONES || '9003264537,6383087827').split(',').map((p) => p.replace(/\D/g, '')).filter(Boolean).map((p) => (p.length === 10 ? '91' + p : p));
@@ -145,6 +166,7 @@ export function createApp() {
     if ((replies ? replies.value : process.env.BOT_REPLIES) === 'off') return;
     for (const ev of events) {
       if (deskId && ev.phoneNumberId === deskId) continue;
+      if (magnetTaps.has(ev)) continue;
       if (botNumbers.includes(String(ev.from || '').replace(/\D/g, ''))) continue;
       if (ev.id && seen.has(ev.id)) continue;
       if (ev.id) seen.set(ev.id, Date.now());
