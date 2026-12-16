@@ -94,7 +94,12 @@ ${err ? `<div class="err">${esc(err)}</div>` : ''}
 <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
 <button>Log in</button></form></div>`, false);
 
-export const adminHome = (msg, off) => shell('Bot admin · Raise Academy', `<h1>Bot admin</h1><div class="muted">YNeet · TestMandi · ClassCoach on WhatsApp</div>${msg ? `<div class="box" style="background:#e8f5ee">${esc(msg)}</div>` : ''}
+// Red warning when messages are failing to send (src/guard.js): expired token, blocked number, Meta outage
+const failBanner = (f) => !f?.alert ? '' : `<div class="box" style="background:#fdecea"><b>⚠️ ${f.auth ? 'WhatsApp token problem: messages are not going out' : `${f.n} messages failed to send in the last 2 hours`}</b>
+<div class="muted">${f.auth ? 'Meta rejected the access token. Make a new permanent token (Meta Business Settings → System users → Generate new token) and paste it into WA_TOKEN in Railway.' : 'Open the WhatsApp check to see why.'}${f.last ? `<br>Last error (${esc(String(f.last.product || ''))}, to ${esc(String(f.last.to || ''))}): ${esc(String(f.last.status))} ${esc(String(f.last.body || '').slice(0, 160))}` : ''}</div>
+<a href="/admin/whatsapp">Open WhatsApp check →</a></div>`;
+
+export const adminHome = (msg, off, fails) => shell('Bot admin · Raise Academy', `<h1>Bot admin</h1><div class="muted">YNeet · TestMandi · ClassCoach on WhatsApp</div>${failBanner(fails)}${msg ? `<div class="box" style="background:#e8f5ee">${esc(msg)}</div>` : ''}
 <div class="box" style="background:${off ? '#fdecea' : '#e8f5ee'}"><b>${off ? '⏸️ Bot replies are OFF' : '✅ Bot replies are ON'}</b>
 <div class="muted">${off ? 'Nobody gets automatic replies. You answer chats yourself in the WhatsApp Business app.' : 'The bot answers people who message 9443424064.'}</div>
 <form method="post" action="/admin/replies"><input type="hidden" name="on" value="${off ? 1 : 0}"><button style="${off ? '' : 'background:#b3261e'}">${off ? 'Turn bot replies ON' : 'Turn bot replies OFF'}</button></form></div>

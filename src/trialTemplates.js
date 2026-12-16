@@ -28,6 +28,23 @@ export const TEMPLATES = {
       ],
     },
   },
+  // Weekly YNeet parent report (Sunday 6 PM, src/nudges.js). Was waiting for a TEMPLATE_PARENT_REPORT
+  // that was never set, so no report went out; now submitted here and used once Meta approves it.
+  parent: {
+    env: 'TEMPLATE_PARENT_REPORT',
+    def: {
+      name: 'yneet_parent_report',
+      language: 'en',
+      category: 'UTILITY',
+      components: [
+        {
+          type: 'BODY',
+          text: 'Weekly YNeet report for {{1}}:\n\n• Daily quizzes: {{2}}\n• Mock tests: {{3}}\n• Best mock score: {{4}}\n• Chapters to revise: {{5}}\n\nYou get this because your child added your number on YNeet. Reply STOP to stop these reports.',
+          example: { body_text: [['Priya', '5', '1', '512/720', 'Thermodynamics, Genetics']] },
+        },
+      ],
+    },
+  },
   classcoach: {
     env: 'TEMPLATE_CC_TRIAL_ENDING',
     def: {

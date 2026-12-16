@@ -81,17 +81,18 @@ async function deliver(kind, o, phone, now) {
   const u = await db.users.findOne({ product: PRODUCT, phone });
   if (u?.optedOut || o.optedOut) return 'opted-out';
   const m = compose(kind, o);
+  const promo = (kind !== 'welcome' && kind !== 'verify') && now; // counts towards the per-person daily cap
   let res;
   try {
     if (u && within24h(u)) {
       res = kind === 'verify'
         ? await send(PRODUCT, phone, { type: 'buttons', text: `${m.text}\n\n${APP_URL}`, buttons: [{ id: 'vb:phone-ok', title: m.yes }] })
-        : await send(PRODUCT, phone, { type: 'link', text: m.text, url: m.url, label: m.label });
+        : await send(PRODUCT, phone, { type: 'link', text: m.text, url: m.url, label: m.label, promo });
     } else {
       const lang = await approvedLang(kind, m.lang);
       if (!lang) return 'no-template';
       const params = lang === m.lang ? m.params : compose(kind, { ...o, lang }).params;
-      res = await send(PRODUCT, phone, { type: 'template', name: NAME(kind), lang, params, ...(kind === 'verify' ? { buttons: ['vb:phone-ok'] } : {}), direct: true });
+      res = await send(PRODUCT, phone, { type: 'template', name: NAME(kind), lang, params, ...(kind === 'verify' ? { buttons: ['vb:phone-ok'] } : {}), direct: true, promo });
     }
   } catch (e) { res = { ok: false, status: 'error', body: e.message }; }
   if (res && res.ok === false) { console.warn('[vasulbook] send failed', kind, phone, res.status, String(res.body || '').slice(0, 200)); return 'failed'; }

@@ -181,6 +181,16 @@ The bot also messages VasulBook owners on the same number: **welcome** after sig
 
 Set `VASULBOOK_BOT_KEY` here and the same value as `BOT_API_KEY` on the VasulBook service. Then open `/admin/vasulbook?key=ADMIN_KEY` and press **Submit missing templates to Meta** (it creates `vasulbook_welcome`, `vasulbook_confirm`, `vasulbook_refer` and `vasulbook_missyou` in all 10 languages). Messages start as soon as Meta approves them.
 
+## Safety limits
+
+`src/guard.js` adds three checks for every message the bot sends or receives:
+
+- **Daily cap on promotions.** Scheduled jobs mark promotional messages (score follow-up, trial and lifecycle nudges except welcome, verify and trial-ending, ClassCoach and TestMandi miss-you and refer, the Tue/Thu promos, free-guide follow-ups). Each person gets at most `PROMO_DAILY_CAP` (default 2) of these a day across all products; the rest wait for a later run. Replies, payment reminders, OTPs, the 7 PM quiz people asked for and trial-ending reminders are never capped.
+- **Failed-send warning.** Every failed send is counted. When `SEND_FAIL_ALERT` (default 20) fail within two hours, or Meta rejects the access token even once, `/admin` shows a red warning with the last error, and `/health` reports `sendAlert: true`.
+- **Retries handled once.** WhatsApp message ids are stored for two days, so a retry that arrives after a redeploy doesn't get a second reply.
+
+STOP from someone who never picked a product (for example a parent who gets the Sunday report) is recorded as a YNeet opt-out, and the parent report and the ClassCoach trial-ending reminder both respect it. The parent report uses the `yneet_parent_report` template (`src/trialTemplates.js`), submitted to Meta at start-up and used once approved.
+
 ## Watch the numbers
 ```bash
 curl https://<domain>/admin/stats -H "x-api-key: $ADMIN_KEY"

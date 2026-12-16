@@ -8,6 +8,7 @@ import { config } from '../config.js';
 import * as meta from './meta.js';
 import * as sim from './sim.js';
 import * as aisensy from './aisensy.js';
+import * as guard from '../guard.js';
 
 const providers = { meta, sim };
 
@@ -37,16 +38,34 @@ export async function templateCounts(day = istDay()) {
   return { total: row?.total || 0, byName: row?.n || {} };
 }
 
+// msg.promo = true (or the job's clock time in ms) marks a promotional message from a scheduled job: it counts towards the
+// per-person daily cap (src/guard.js) and is held back (ok:false, skipped:'daily-cap') once the
+// cap is reached, so the job tries again on a later run.
 export async function send(product, phone, msg) {
   if (isOwnNumber(phone)) return { ok: true, skipped: 'own-number' };
-  let res;
-  // Template messages can go through AiSensy's Campaign API when its key is set
-  if (msg.type === 'template' && !msg.direct && config.aisensy.apiKey && config.provider !== 'sim') {
-    res = await aisensy.sendTemplate(phone, msg);
-  } else {
-    res = await provider().send(product, phone, clamp(msg));
+  const { promo, ...m } = msg;
+  const promoAt = typeof promo === 'number' ? promo : Date.now();
+  if (promo && !(await guard.promoAllowed(phone, promoAt).catch(() => true))) {
+    return { ok: false, skipped: 'daily-cap', status: 'daily-cap', body: `daily limit of ${guard.promoCap()} promotional messages reached for this number` };
   }
-  if (msg.type === 'template' && res && res.ok !== false) await countTemplate(msg.name);
+  let res;
+  try {
+    // Template messages can go through AiSensy's Campaign API when its key is set
+    if (m.type === 'template' && !m.direct && config.aisensy.apiKey && config.provider !== 'sim') {
+      res = await aisensy.sendTemplate(phone, m);
+    } else {
+      res = await provider().send(product, phone, clamp(m));
+    }
+  } catch (e) {
+    await guard.noteFailure(product, phone, { status: 'error', body: e.message }).catch(() => {});
+    throw e;
+  }
+  if (res && res.ok === false) {
+    if (!res.skipped) await guard.noteFailure(product, phone, res).catch((e) => console.error('[guard] failure count', e.message));
+    return res;
+  }
+  if (promo) await guard.notePromo(phone, promoAt).catch((e) => console.error('[guard] promo count', e.message));
+  if (m.type === 'template') await countTemplate(m.name);
   return res;
 }
 

@@ -147,7 +147,8 @@ export async function followUpTick(now = Date.now()) {
     if (!t || statuses[t.def.name] !== 'APPROVED') continue; // waits for Meta's approval
     const name = (l.name || 'there').split(/\s+/)[0].slice(0, 30);
     const params = t.def.components[0].text.includes('{{2}}') ? [name, OFFER[l.group] || OFFER.other] : [name];
-    const r = await send('yneet', l.phone, { type: 'template', name: t.def.name, lang: 'en', params, buttons: t.buttons, direct: true });
+    const r = await send('yneet', l.phone, { type: 'template', name: t.def.name, lang: 'en', params, buttons: t.buttons, direct: true, promo: now });
+    if (r?.skipped === 'daily-cap') continue; // already had today's promotional messages: next run
     if (r?.ok === false) { await db.magnetLeads.updateOne({ phone: l.phone }, { $set: { lastError: String(r.body || r.status).slice(0, 200) } }); continue; }
     await db.magnetLeads.updateOne({ phone: l.phone }, { $set: { step: (l.step || 0) + 1, lastSentAt: new Date(now) } });
     sent++;
