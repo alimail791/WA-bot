@@ -58,6 +58,11 @@ export const MAGNET_TEMPLATES = {
     B('Yes, show me', 'Stop promotions')] }, buttons: ['mag:yes', 'mag:stop'] },
 };
 
+// Owner alerts (pilot requests, Yes taps) reach OWNER_PHONES outside the 24-hour window only through a
+// template: leads.js sends TEMPLATE_OWNER_ALERT. This is that template; set TEMPLATE_OWNER_ALERT=raise_owner_alert.
+export const OWNER_ALERT_TEMPLATE = { name: 'raise_owner_alert', language: 'en', category: 'UTILITY', components: [
+  body('Raise Academy alert: {{1}}\n\nOpen WhatsApp to reply to them.', ['Hot lead: Ravi (Sri Academy) tapped Yes. Reply to them: https://wa.me/919876543210'])] };
+
 // ---- Template status and submission (same pattern as trialTemplates.js) ----
 const metaReady = () => config.provider === 'meta' && config.wa.token && config.wa.wabaId;
 let statusCache = { at: 0, byName: {} };
@@ -82,7 +87,7 @@ export async function ensureMagnetTemplates() {
   if (!metaReady()) return 'not configured';
   const have = await templateStatuses(true);
   const out = {};
-  for (const { def } of Object.values(MAGNET_TEMPLATES)) {
+  for (const def of [...Object.values(MAGNET_TEMPLATES).map((t) => t.def), OWNER_ALERT_TEMPLATE]) {
     if (have[def.name]) { out[def.name] = have[def.name]; continue; }
     try { const r = await graph(`${config.wa.wabaId}/message_templates`, { method: 'POST', body: JSON.stringify(def) }); out[def.name] = r.status || 'PENDING'; }
     catch (e) { out[def.name] = 'error: ' + e.message; }
