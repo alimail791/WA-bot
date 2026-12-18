@@ -5,7 +5,7 @@
 //            tapping "Verify my number" (or sending VERIFY) marks the phone verified on classcoach.in
 //   miss     5–30 days since their last visit (once per absence)
 //   refer    active in the last 3 days and signed up 7+ days ago (at most once a month)
-//   trial    free trial (7 days; 4 days for institutes) ends in 2 days / tomorrow, India calendar
+//   trial    free trial (7 days; 14 days for institutes) ends in 2 days / tomorrow, India calendar
 //            days (once each); template cc_trial_ending from src/trialTemplates.js
 // At most one journey message per teacher per day. Inside WhatsApp's 24-hour window it's a free
 // message with a button; outside it, the approved template in TEMPLATE_CC_<STAGE> (see README).

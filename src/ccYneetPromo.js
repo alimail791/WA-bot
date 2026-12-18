@@ -45,7 +45,7 @@ export const WEEKS = [
   { topic: 'registration', line: 'a free step-by-step NEET registration guide with a photo and signature resizer. Share it with your students.' },
   { topic: 'weightage', line: 'a free NEET chapter-wise weightage map with a study plan, so students study the chapters that score most.' },
   { topic: 'career', line: 'the ClassCoach career test for Class 10 and 12: aptitude and interests, with a stream and career report in 9 languages.' },
-  { topic: 'partner', line: 'YNeet logins for your whole batch from ₹1,200 per student per year, with a free 4-day pilot for 5 students.' },
+  { topic: 'partner', line: 'YNeet logins for your whole batch from ₹1,200 per student per year, with a free pilot: 2 Sunday All-India mocks for up to 30 students.' },
 ];
 const GO = () => (process.env.YNEET_GO_URL || 'https://raiseacademy-production.up.railway.app/api/go').replace(/\/$/, '');
 const EPOCH = Date.UTC(2026, 11, 3); // Thursday 3 Dec 2026 = week 0 (same as the email)

@@ -407,7 +407,7 @@ async function handleLeadReply(phone, replyId, { setPick, name } = {}) {
       await advance(phone, 'demo', { demoAt: new Date(), demoProduct: product });
       if (product === 'classcoach' && lead.segment === 'school' && !arg) return schoolDemo(lead);
       if (product === 'classcoach') {
-        await send('classcoach', phone, { type: 'text', text: '▶️ ClassCoach in 3 steps:\n1️⃣ Pick a subject and topic, and I make a 10-question quiz\n2️⃣ Forward one link to your class WhatsApp group\n3️⃣ Every student\'s marks come back to you here, automatically\n\nNo app, no login for students. Your 30-day free trial starts now. Let\'s make your first quiz 👇' });
+        await send('classcoach', phone, { type: 'text', text: '▶️ ClassCoach in 3 steps:\n1️⃣ Pick a subject and topic, and I make a 10-question quiz\n2️⃣ Forward one link to your class WhatsApp group\n3️⃣ Every student\'s marks come back to you here, automatically\n\nNo app, no login for students. Your 7-day free trial starts now. Let\'s make your first quiz 👇' });
         return enter('classcoach', { replyId: 'cc:new' });
       }
       if (product === 'yneet') {

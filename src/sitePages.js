@@ -44,7 +44,7 @@ export function homePage() {
     <ul><li><span class="price">Free</span> for ${y.trial.days} days, full access</li><li>Monthly plan <span class="price">₹${Math.min(...monthly)}–₹${Math.max(...monthly)}</span> a month by class (6th to Dropper), 1 to ${y.maxMonths || 12} months at a time</li></ul></div>
   <div class="card"><h3>TestMandi · Mock tests</h3><p class="muted">Mock tests for NEET, SSC, TNPSC, banking and more, created by verified teachers and institutes.</p>
     <ul><li>Single tests and test packs, typically <span class="price">₹29–₹199</span>, price shown before payment</li><li>Explanations and rank included</li></ul></div>
-  <div class="card"><h3>ClassCoach · For teachers</h3><p class="muted">Make a quiz in seconds, send one link to the class WhatsApp group, and get every student's marks automatically. 30-day free trial.</p>
+  <div class="card"><h3>ClassCoach · For teachers</h3><p class="muted">Make a quiz in seconds, send one link to the class WhatsApp group, and get every student's marks automatically. 7-day free trial, then your first month for ₹99.</p>
     <ul>${general.map((p) => `<li>${esc(p.title)}: <span class="price">₹${p.price}</span> for ${p.months} months</li>`).join('')}${nj.length ? `<li>NEET/JEE question bank plans from <span class="price">₹${Math.min(...nj.map((p) => p.price))}</span></li>` : ''}</ul></div>
 </div>
 
