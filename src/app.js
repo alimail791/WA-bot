@@ -16,7 +16,8 @@ import { homePage, refundPage, contactPage, shell } from './sitePages.js';
 import * as sim from './providers/sim.js';
 import { openMagicLink, consumeMagicLink } from './magic.js';
 import { getQuestions, grade, csvToQuestions } from './questions.js';
-import { markPaid, razorpayWebhook, verifyCheckout, syncOrder } from './payments.js';
+import { markPaid, razorpayWebhook, verifyCheckout, syncOrder, createOrder } from './payments.js';
+import { coachPlan, isCoachOrder } from './coachPlans.js';
 import { testPage, resultPage, messagePage, devPayPage, payPage } from './pages.js';
 import { hmac, safeEqual, maskPhone, waLink, sign, verify } from './util.js';
 import { seed } from './seed.js';
@@ -124,6 +125,27 @@ export function createApp() {
     try { const l = await magnets.addLead(req.body || {}); res.json({ ok: true, step: l.step, consent: l.consent }); }
     catch (e) { res.status(400).json({ ok: false, error: e.message }); }
   });
+  // ---- Paid plans from raiseacademy.in/coach (Enquiry Desk ₹1,499 / AI Team ₹4,999 a month) ----
+  app.post('/internal/coach-order', async (req, res) => {
+    const key = process.env.MAGNET_KEY || '';
+    if (!key) return res.status(503).json({ ok: false, error: 'MAGNET_KEY not set' });
+    if (!safeEqual(String(req.get('x-internal-key') || ''), key)) return res.sendStatus(401);
+    const b = req.body || {};
+    const plan = coachPlan(String(b.plan || ''));
+    const digits = String(b.phone || '').replace(/\D/g, '').slice(-10);
+    const name = String(b.name || '').trim().slice(0, 80), centre = String(b.centre || '').trim().slice(0, 120);
+    if (!plan) return res.status(400).json({ ok: false, error: 'Choose a plan.' });
+    if (!/^[6-9]\d{9}$/.test(digits)) return res.status(400).json({ ok: false, error: 'Enter a valid 10-digit WhatsApp number.' });
+    if (!name || !centre) return res.status(400).json({ ok: false, error: 'Enter your name and centre name.' });
+    try {
+      const order = await createOrder({ product: 'classcoach', phone: '91' + digits, item: 'coach_' + b.plan, title: `${plan.title} – ${centre}`, amount: plan.amount, meta: { coach: true, plan: b.plan, name, centre } });
+      res.json({ ok: true, link: order.link, amount: plan.amount });
+    } catch (e) {
+      console.error('[coach-order]', e.message);
+      res.status(503).json({ ok: false, error: 'Online payment is not available right now. Please message us on WhatsApp.' });
+    }
+  });
+
   app.get('/admin/magnets', needAdmin, async (_req, res) => res.json({ ...(await magnets.summary()), templates: await magnets.templateStatuses().catch((e) => 'error: ' + e.message) }));
 
   // ---- WhatsApp webhook ----------------------------------------------
@@ -262,7 +284,7 @@ export function createApp() {
   app.get('/paid/:id', async (req, res) => {
     let order = await db.orders.findOne({ _id: req.params.id });
     if (order) order = (await syncOrder(order).catch(() => order)) || order;
-    const text = !order ? 'Order not found.' : order.status === 'paid' ? '✅ Payment received. Go back to WhatsApp, your purchase is there.' : 'Thank you! Your payment is being confirmed. Go back to WhatsApp, your purchase will be there in a moment.';
+    const text = !order ? 'Order not found.' : isCoachOrder(order) ? (order.status === 'paid' ? `✅ Payment received for ${order.title}. We'll message you on WhatsApp today to set up your centre.` : 'Thank you! Your payment is being confirmed. We\'ll message you on WhatsApp to set up your centre.') : order.status === 'paid' ? '✅ Payment received. Go back to WhatsApp, your purchase is there.' : 'Thank you! Your payment is being confirmed. Go back to WhatsApp, your purchase will be there in a moment.';
     res.send(messagePage(order?.product, 'Payment', text, backToChat(order?.product)));
   });
 

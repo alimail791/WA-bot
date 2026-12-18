@@ -87,6 +87,12 @@ export async function handleInbound({ product, phone, name = '', text = '', repl
 
 // Called by payments.js when an order is paid
 export async function dispatchPaid(order) {
+  // raiseacademy.in/coach plans: no chat flow to run, just tell the owner to set the centre up
+  if (order.meta && order.meta.coach) {
+    const m = order.meta;
+    try { await (await import('./leads.js')).alertOwner(`💰 New Coaching Centre AI Team order: ${order.title}\n₹${order.amount} paid by ${m.name} (+${order.phone}), ${m.centre}.\nSet up their centre and message them: https://wa.me/${order.phone}`, { phone: order.phone }); } catch (e) { console.error('[coach] owner alert', e.message); }
+    return;
+  }
   const ctx = await contextFor(order.product, order.phone);
   if (ctx) await flows[order.product].onPaid(ctx, order);
   try { await (await import('./leads.js')).onPaid(order); } catch (e) { console.error('[leads] paid', e.message); }
